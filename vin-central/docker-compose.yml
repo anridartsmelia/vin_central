@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vin_central_pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vin
+      POSTGRES_PASSWORD: vin
+      POSTGRES_DB: vin_central
+    ports:
+      - "5433:5432"          # host 5433 -> container 5432 (avoids clashing with a local 5432)
+    volumes:
+      - vin_central_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vin -d vin_central"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  vin_central_pgdata:

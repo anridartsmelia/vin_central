@@ -1,0 +1,32 @@
+# ---- secrets (NEVER commit) ----
+**/.env
+**/.env.*
+!**/.env.example
+
+# ---- node / build ----
+**/node_modules/
+**/dist/
+
+# ---- python ----
+**/.venv/
+**/__pycache__/
+*.pyc
+
+# ---- Playwright sessions (contain auth cookies!) ----
+**/.pw-profile*/
+
+# ---- scraped data, downloaded files, storage ----
+rad/data/
+**/storage/
+
+# ---- logs / OS ----
+*.log
+.DS_Store
+
+# ---- large binaries (not needed in a code/deploy repo) ----
+*.pdf
+*.pptx
+VIN_Intelligence_Architecture_Whiteboard.html
+
+# local agent/editor config
+.claude/
