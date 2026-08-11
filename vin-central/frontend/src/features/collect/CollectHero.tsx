@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, ApiError } from '../../api/client';
-import type { CollectResult } from '../../api/types';
+import type { SubmitResult } from '../../api/types';
 import { vinCheck, vehicleName } from '../../lib/format';
 import { useToast } from '../../ui/Toast';
 import { Search, Car, Check } from '../../ui/icons';
@@ -11,23 +11,28 @@ export function CollectHero({ onCollected }: { onCollected: (vin: string) => voi
   const toast = useToast();
   const [vin, setVin] = useState('');
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<CollectResult | null>(null);
+  const [result, setResult] = useState<SubmitResult | null>(null);
 
   const check = vinCheck(vin);
   const clean = vin.trim().toUpperCase();
 
   async function lookup() {
-    if (clean.length < 11) {
-      toast.err('Please enter a full VIN (the 17-character code).');
+    if (clean.length < 6) {
+      toast.err('Enter a full VIN to collect.');
       return;
     }
     setBusy(true);
-    setResult(null);
+    toast.info(`Looking up ${clean}…`);
     try {
-      const res = await api.collectVin(clean);
+      const res = await api.submitVin(clean);
       setResult(res);
-      const fresh = res.outcome.apiauctions === 'fetched' || res.outcome.nhtsa === 'fetched';
-      toast.ok(fresh ? `Got fresh data for ${vehicleName(res.vehicle)}.` : `Loaded ${vehicleName(res.vehicle)} (already on file).`);
+      if (res.existing) {
+        toast.ok(`${vehicleName(res.vehicle)} — already on file, shown from our database.`);
+      } else if (res.accepted) {
+        toast.info(`${clean} queued — gathering in the background. Watch “Recent lookups”.`);
+      } else {
+        toast.info(`${clean} is already being gathered.`);
+      }
       onCollected(clean);
     } catch (e) {
       toast.err(e instanceof ApiError ? e.message : 'Lookup failed. Please try again.');
@@ -66,8 +71,8 @@ export function CollectHero({ onCollected }: { onCollected: (vin: string) => voi
 
       {result && !busy && (
         <div className="resultbar">
-          {result.nhtsa || result.apiAuctions ? <Check size={16} /> : null}
-          <b>{vehicleName(result.vehicle)}</b>
+          {result.existing ? <Check size={16} /> : <span className="spin" />}
+          <b>{result.existing ? vehicleName(result.vehicle) : `${result.vin} — gathering…`}</b>
           <button className="btn btn-soft" onClick={() => onCollected(result.vin)}>
             <Car size={16} /> View report
           </button>

@@ -1,5 +1,20 @@
 // Shared API types for the vin-central backend.
 
+export type Role = 'superadmin' | 'admin' | 'expert';
+
+export interface AuthUser {
+  id: number;
+  email: string;
+  name: string | null;
+  role: Role;
+}
+
+export interface UserRow extends AuthUser {
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
 export interface SourceFlags {
   copart: number;
   iaai: number;
@@ -68,5 +83,71 @@ export interface VehicleDetail {
 
 export interface CollectResult extends VehicleDetail {
   vin: string;
+  fromCache?: boolean;
   outcome: { apiauctions: SourceOutcome; nhtsa: SourceOutcome };
+}
+
+// ---- myauto.ge ----
+export interface MyautoListing {
+  carId: string;
+  vinPrefix: string | null;
+  year: number | null;
+  make: string | null;
+  model: string | null;
+  priceUsd: number | null;
+  predictedPrice: number | null;
+  runKm: number | null;
+  engineVolume: number | null;
+  hp: number | null;
+  customsPassed: boolean | null;
+  dealerTitle: string | null;
+  orderDate: string | null;
+  url: string | null;
+  thumbnail?: string | null;
+  photoCount?: number;
+  fuelTypeId?: number | null;
+  gearTypeId?: number | null;
+  views?: number;
+  forRent?: boolean;
+}
+export interface MyautoStats { stored: number; withVinPrefix: number; catalogueTotal: number | null }
+export interface MyautoAnalytics {
+  topMakes: { make: string; count: number; avgPrice: number }[];
+  byYear: { year: number; count: number }[];
+  priceBands: { band: string; count: number }[];
+  deals: { carId: string; year: number|null; make: string|null; model: string|null; priceUsd: number; predictedPrice: number; url: string|null }[];
+}
+export interface CollectNewResult {
+  started: boolean; message?: string;
+  newListings?: number; fetched?: number; pagesScanned?: number; catalogueTotal?: number|null; seconds?: number;
+}
+
+// ---- gathering status (KIR-8 canonical enum) ----
+export type VinStatus = 'pending' | 'gathering' | 'ready' | 'partial' | 'error';
+export interface SourceJob { source: string; status: string; attempts: number; error: string | null }
+export interface MyLookup {
+  vin: string;
+  lookupCount: number;
+  firstLookedUpAt: string;
+  lastLookedUpAt: string;
+  year: number | null;
+  make: string | null;
+  model: string | null;
+  status: VinStatus;
+  statusUpdatedAt: string | null;
+  sources: SourceJob[];
+}
+
+/** Response from POST /collect/submit (async gathering). */
+export interface SubmitResult {
+  vin: string;
+  accepted: boolean;
+  existing: boolean;
+  status: VinStatus;
+  message?: string;
+  queuePosition?: number;
+  vehicle?: any;
+  attributes?: AttributesMap;
+  nhtsa?: any; apiAuctions?: any; carfax?: any; autohelperbot?: any;
+  copartLots?: any[]; iaaiLots?: any[];
 }

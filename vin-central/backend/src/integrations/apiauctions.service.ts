@@ -23,6 +23,12 @@ export class ApiAuctionsService {
       .get<string>('APIAUCTIONS_BASE_URL', 'https://apiauctions.io')
       .replace(/\/+$/, '');
     this.apiToken = this.config.get<string>('APIAUCTIONS_API_TOKEN', '');
+
+    if (!this.apiToken) {
+      this.logger.warn(
+        'APIAUCTIONS_API_TOKEN is not set — paid lookups will fail until it is configured.',
+      );
+    }
   }
 
   /** POST {base}/api/v1/get-car-vin?api_token=..&vin_number=..&only_with_color=0 */

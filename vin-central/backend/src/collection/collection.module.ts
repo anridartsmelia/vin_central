@@ -7,6 +7,8 @@ import { IntegrationsModule } from '../integrations/integrations.module';
 import { RunsModule } from '../runs/runs.module';
 import { VehiclesModule } from '../vehicles/vehicles.module';
 import { ProvenanceModule } from '../provenance/provenance.module';
+import { GatheringModule } from '../gathering/gathering.module';
+import { SettingsModule } from '../settings/settings.module';
 import { CollectionService } from './collection.service';
 import { CollectionController } from './collection.controller';
 
@@ -17,6 +19,8 @@ import { CollectionController } from './collection.controller';
     RunsModule,
     VehiclesModule,
     ProvenanceModule,
+    GatheringModule,
+    SettingsModule,
   ],
   providers: [CollectionService],
   controllers: [CollectionController],

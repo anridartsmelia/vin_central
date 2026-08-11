@@ -5,6 +5,7 @@ import {
   PrimaryColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { VIN_STATUS, VinStatus } from '../gathering/status';
 
 /**
  * Canonical per-VIN profile (the anchor). Convenience "headline" fields are
@@ -33,6 +34,13 @@ export class Vehicle {
 
   @Column({ name: 'market_value', type: 'varchar', length: 64, nullable: true })
   marketValue!: string | null;
+
+  /** Canonical gathering status (KIR-8). Written by the orchestrator. */
+  @Column({ name: 'gathering_status', type: 'varchar', length: 16, default: VIN_STATUS.PENDING })
+  gatheringStatus!: VinStatus;
+
+  @Column({ name: 'gathering_updated_at', type: 'timestamptz', nullable: true })
+  gatheringUpdatedAt!: Date | null;
 
   @CreateDateColumn({ name: 'first_seen' })
   firstSeen!: Date;

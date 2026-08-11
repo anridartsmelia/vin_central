@@ -4,8 +4,14 @@ import { VehiclesList } from './features/vehicles/VehiclesList';
 import { VehicleDrawer } from './features/vehicles/VehicleDrawer';
 import { ToolsDrawer } from './features/tools/ToolsDrawer';
 import { ActivityDrawer } from './features/activity/ActivityDrawer';
+import { MyautoPage } from './features/myauto/MyautoPage';
+import { MyLookups } from './features/lookups/MyLookups';
+import { AdminPage } from './features/admin/AdminPage';
 import { Wrench, Activity, Car, Sun, Moon, Refresh } from './ui/icons';
 import { useTheme } from './ui/useTheme';
+import { UserMenu } from './ui/UserMenu';
+import { useAuth } from './auth/AuthContext';
+import { LoginPage } from './auth/LoginPage';
 
 export default function App() {
   const [refreshKey, setRefreshKey] = useState(0);
@@ -13,7 +19,9 @@ export default function App() {
   const [toolsOpen, setToolsOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [tab, setTab] = useState<'vehicles' | 'myauto' | 'admin'>('vehicles');
   const { theme, toggle } = useTheme();
+  const { user, loading, logout, can } = useAuth();
 
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
   const doRefresh = useCallback(() => {
@@ -22,37 +30,61 @@ export default function App() {
     window.setTimeout(() => setRefreshing(false), 700);
   }, [refresh]);
 
+  if (loading) {
+    return <div className="loginwrap"><span className="spin" /></div>;
+  }
+  if (!user) return <LoginPage />;
+
   return (
     <>
       <header className="nav">
         <div className="nav-inner">
-          <div className="logo">
-            <span className="mark"><Car size={18} /></span>
+          <button className="logo" onClick={() => setTab('vehicles')} aria-label="Home">
+            <span className="mark"><Car size={17} /></span>
             <span className="brandname">VIN Central</span>
-          </div>
+          </button>
+
+          <nav className="tabs">
+            <button className={`tab ${tab === 'vehicles' ? 'active' : ''}`} onClick={() => setTab('vehicles')}>Vehicles</button>
+            <button className={`tab ${tab === 'myauto' ? 'active' : ''}`} onClick={() => setTab('myauto')}>myauto.ge</button>
+            {can('superadmin', 'admin') && (
+              <button className={`tab ${tab === 'admin' ? 'active' : ''}`} onClick={() => setTab('admin')}>Admin</button>
+            )}
+          </nav>
+
           <div className="grow" />
-          <nav className="nav-actions">
-            <button className="navbtn" onClick={doRefresh} title="Refresh data">
+
+          <div className="iconbar">
+            <button className="iconbtn" onClick={doRefresh} title="Refresh data" aria-label="Refresh data">
               <span className={refreshing ? 'spinning' : ''}><Refresh size={17} /></span>
-              <span className="navlbl">Refresh</span>
             </button>
-            <button className="navbtn" onClick={() => setToolsOpen(true)}>
-              <Wrench size={17} /><span className="navlbl">Tools</span>
+            <button className="iconbtn" onClick={() => setToolsOpen(true)} title="Tools" aria-label="Tools">
+              <Wrench size={17} />
             </button>
-            <button className="navbtn" onClick={() => setActivityOpen(true)}>
-              <Activity size={17} /><span className="navlbl">Activity</span>
+            <button className="iconbtn" onClick={() => setActivityOpen(true)} title="Activity" aria-label="Activity">
+              <Activity size={17} />
             </button>
-            <button className="navbtn icononly" onClick={toggle} aria-label="Toggle light/dark">
+            <button className="iconbtn" onClick={toggle} title="Light / dark" aria-label="Toggle light or dark theme">
               {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
             </button>
-          </nav>
+          </div>
+
+          <span className="nav-divider" />
+          <UserMenu />
         </div>
       </header>
 
-      <main className="container">
-        <CollectHero onCollected={(vin) => { refresh(); setSelectedVin(vin); }} />
-        <VehiclesList refreshKey={refreshKey} onSelect={setSelectedVin} />
-      </main>
+      {tab === 'vehicles' ? (
+        <main className="container">
+          <CollectHero onCollected={(vin) => { refresh(); setSelectedVin(vin); }} />
+          <MyLookups key={refreshKey} onSelect={setSelectedVin} />
+          <VehiclesList refreshKey={refreshKey} onSelect={setSelectedVin} />
+        </main>
+      ) : tab === 'myauto' ? (
+        <MyautoPage />
+      ) : (
+        <AdminPage onSelectVin={setSelectedVin} />
+      )}
 
       {selectedVin && <VehicleDrawer vin={selectedVin} onClose={() => setSelectedVin(null)} />}
       {toolsOpen && <ToolsDrawer onClose={() => setToolsOpen(false)} onChanged={refresh} />}

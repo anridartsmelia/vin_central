@@ -14,7 +14,9 @@ export type RunSource =
   | 'import_iaai'
   | 'scrape_copart'
   | 'scrape_iaai'
-  | 'scrape_autoastat';
+  | 'scrape_autoastat'
+  | 'sync_myauto'
+  | 'discovery_scan';
 
 export type RunStatus = 'running' | 'success' | 'error' | 'skipped';
 

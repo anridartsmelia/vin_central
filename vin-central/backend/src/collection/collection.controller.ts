@@ -1,6 +1,7 @@
-import { Body, Controller, Post, Query } from '@nestjs/common';
+import { Body, Controller, HttpCode, Post, Query } from '@nestjs/common';
 import { IsString, Length, Matches } from 'class-validator';
 import { CollectionService } from './collection.service';
+import { AuthUser, CurrentUser } from '../auth/decorators';
 
 class CollectVinDto {
   @IsString()
@@ -18,11 +19,24 @@ export class CollectionController {
    * Body: { "vin": "..." }
    * Dedup: skips API Auctions if a record already exists (unless force=true).
    */
+  /** POST /api/collect/submit — queue gathering, return immediately. */
+  @HttpCode(202)
+  @Post('submit')
+  submit(
+    @Body() body: CollectVinDto,
+    @CurrentUser() user: AuthUser,
+    @Query('force') force?: string,
+  ) {
+    return this.collection.submitVin(body.vin, force === 'true', user?.id);
+  }
+
+  /** POST /api/collect/vin — synchronous collect (waits for every source). */
   @Post('vin')
   collectVin(
     @Body() body: CollectVinDto,
+    @CurrentUser() user: AuthUser,
     @Query('force') force?: string,
   ) {
-    return this.collection.collectVin(body.vin, force === 'true');
+    return this.collection.collectVin(body.vin, force === 'true', user?.id);
   }
 }

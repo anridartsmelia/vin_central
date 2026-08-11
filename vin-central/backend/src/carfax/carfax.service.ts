@@ -8,6 +8,7 @@ import { CarfaxReport } from '../entities/carfax-report.entity';
 import { RunsService } from '../runs/runs.service';
 import { ProvenanceService } from '../provenance/provenance.service';
 import { mapCarfax } from '../provenance/mappers';
+import { SettingsService } from '../settings/settings.service';
 
 @Injectable()
 export class CarfaxService {
@@ -23,6 +24,7 @@ export class CarfaxService {
     private readonly config: ConfigService,
     private readonly runs: RunsService,
     private readonly provenance: ProvenanceService,
+    private readonly settings: SettingsService,
     @InjectRepository(CarfaxReport) private reports: Repository<CarfaxReport>,
   ) {
     this.baseUrl = this.config
@@ -77,6 +79,7 @@ export class CarfaxService {
         return { vin, status: 'Success', cached: true };
       }
 
+      await this.settings.assertWithinCap('carfax');
       await this.provenance.ensureVehicle(vin);
       const token = await this.login();
 
@@ -111,6 +114,7 @@ export class CarfaxService {
         this.reports.create({ vin, status: 'Success', filePath }),
       );
       await this.provenance.ingest(vin, 'carfax', rec.id, mapCarfax('Success'));
+      await this.settings.recordSpend('carfax', vin);
       await this.runs.finish(run, 'success', `report saved (${buffer.length} bytes)`);
       return { vin, status: 'Success', cached: false, bytes: buffer.length };
     } catch (err: any) {

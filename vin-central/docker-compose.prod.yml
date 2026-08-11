@@ -24,6 +24,10 @@ services:
       PORT: 3001
       DATABASE_URL: postgres://vin:${POSTGRES_PASSWORD:-vin}@postgres:5432/vin_central
       FRONTEND_ORIGIN: "*"
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: 12h
+      SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL}
+      SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD}
       APIAUCTIONS_BASE_URL: https://apiauctions.io
       APIAUCTIONS_API_TOKEN: ${APIAUCTIONS_API_TOKEN}
       NHTSA_BASE_URL: https://vpic.nhtsa.dot.gov/api/vehicles

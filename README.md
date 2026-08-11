@@ -11,12 +11,13 @@ vin-central/        # the platform
   frontend/         # React + Vite web app
   docker-compose.prod.yml, DEPLOY.md   # demo deployment
 rad/                # Python + Playwright scrapers (Copart, IAAI, autoAstat, autohelperbot)
-integrations-api/   # earlier standalone integration service (superseded by vin-central/backend)
 docs / *.md         # architecture, data dictionary, roadmaps
 ```
 
 ## Data sources
-- **API:** API Auctions (apiauctions.io), NHTSA vPIC, CarFax (carfax.studio)
+- **API:** API Auctions (apiauctions.io), NHTSA vPIC, CarFax (carfax.studio), myauto.ge
+  (all integrations live in `vin-central/backend/src/integrations/` — the earlier
+  standalone `integrations-api/` service was retired, see `vin-central/docs/`)
 - **Scraped (browser):** Copart, IAAI, autoAstat, AutoHelperBot
 
 Each source is stored in its own table with the full raw payload; a

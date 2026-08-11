@@ -30,3 +30,6 @@ VIN_Intelligence_Architecture_Whiteboard.html
 
 # local agent/editor config
 .claude/
+
+# TypeScript incremental build cache
+*.tsbuildinfo
