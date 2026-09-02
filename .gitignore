@@ -17,7 +17,7 @@
 
 # ---- scraped data, downloaded files, storage ----
 apps/scrapers/data/
-**/storage/
+apps/backend/storage/
 
 # ---- logs / OS ----
 *.log

@@ -3,4 +3,5 @@ dist/
 .env
 *.log
 .DS_Store
-storage/
+# CarFax PDFs (runtime artifacts) — NOT src/storage/, which is source code
+/storage/
