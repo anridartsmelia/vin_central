@@ -16,7 +16,7 @@
 **/.pw-profile*/
 
 # ---- scraped data, downloaded files, storage ----
-rad/data/
+apps/scrapers/data/
 **/storage/
 
 # ---- logs / OS ----
@@ -33,3 +33,7 @@ VIN_Intelligence_Architecture_Whiteboard.html
 
 # TypeScript incremental build cache
 *.tsbuildinfo
+
+# real Kubernetes secrets (examples are committed)
+**/k8s/secrets.yaml
+**/k8s/worker-secrets.yaml

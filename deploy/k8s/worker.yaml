@@ -1,0 +1,76 @@
+# Scraper worker pool. A long-running poller: claims jobs (manual triggers AND
+# interval schedules land in the same queue) and reports results to the backend.
+#
+# Two scaling axes:
+#   replicas       one worker per pod — preferred, isolates Chromium crashes
+#   WORKERS=N      N workers inside a pod — only with a bigger resource box
+# The backend coalesces to one live job per source, so extra workers add
+# throughput across DIFFERENT sources, never parallel runs of the same one.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scraper-worker
+  namespace: vin-central
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: scraper-worker }
+  template:
+    metadata:
+      labels: { app: scraper-worker }
+    spec:
+      nodeSelector:
+        pool: workers # dedicated worker node pool (see infra request doc)
+      # The supervisor lets an in-flight job finish before exiting (up to 60s),
+      # so the pod needs more than the 30s default or k8s SIGKILLs mid-drain.
+      terminationGracePeriodSeconds: 150
+      imagePullSecrets:
+        - name: gitlab-registry
+      containers:
+        - name: worker
+          image: REGISTRY/vin-central-worker:IMAGE_TAG
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef: { name: worker-secrets }
+          env:
+            - name: BACKEND_URL
+              value: http://backend:3001
+            - name: HEADLESS
+              value: "true"
+            - name: POLL_SECONDS
+              value: "10"
+            - name: WORKERS
+              value: "1"
+            - name: WORKER_ID
+              valueFrom:
+                fieldRef: { fieldPath: metadata.name }
+          volumeMounts:
+            # Chromium needs far more than the 64Mi default /dev/shm and will
+            # crash ("Target closed") on image-heavy pages without this.
+            - name: dshm
+              mountPath: /dev/shm
+            # Playwright login sessions. Ephemeral by default, which forces a
+            # fresh login on every restart and invites bot challenges.
+            - name: profiles
+              mountPath: /app/profiles
+          resources:
+            requests: { cpu: "1", memory: 2Gi }
+            limits: { cpu: "2", memory: 4Gi }
+          # The worker has no HTTP server; the supervisor touches a heartbeat
+          # file each loop, so a stale file means the pool has wedged.
+          livenessProbe:
+            exec:
+              command: ["vinworker", "healthcheck", "--max-age", "300"]
+            initialDelaySeconds: 30
+            periodSeconds: 60
+            failureThreshold: 3
+      volumes:
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Gi
+        # emptyDir keeps profiles across container restarts within a pod.
+        # For sessions that survive pod replacement, swap in a PVC per replica
+        # (StatefulSet + volumeClaimTemplates).
+        - name: profiles
+          emptyDir: {}

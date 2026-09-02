@@ -1,6 +1,0 @@
-.env
-.pw-profile*/
-data/
-.venv/
-__pycache__/
-*.pyc

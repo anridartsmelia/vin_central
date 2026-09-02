@@ -1,0 +1,193 @@
+import type {
+  AuthUser, CollectNewResult, CollectResult, MyautoAnalytics, MyautoListing, MyautoStats,
+  MyLookup, Role, RunRow, UserRow, VehicleDetail, VehicleList, WorkerJobRow,
+} from './types';
+
+/** Friendly error with the backend's message extracted. */
+export class ApiError extends Error {
+  constructor(message: string, public status = 0) {
+    super(message);
+  }
+}
+
+const TOKEN_KEY = 'vc.token';
+export const tokenStore = {
+  get: () => localStorage.getItem(TOKEN_KEY),
+  set: (t: string) => localStorage.setItem(TOKEN_KEY, t),
+  clear: () => localStorage.removeItem(TOKEN_KEY),
+};
+
+/** Called when the API rejects our token, so the app can bounce to login. */
+let onUnauthorized: (() => void) | null = null;
+export const setUnauthorizedHandler = (fn: () => void) => {
+  onUnauthorized = fn;
+};
+
+async function req<T>(path: string, opts?: RequestInit): Promise<T> {
+  const token = tokenStore.get();
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      ...opts,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(opts?.headers ?? {}),
+      },
+    });
+  } catch {
+    throw new ApiError("Can't reach the server. Is the backend running?");
+  }
+  const text = await res.text();
+  const body = text ? safeParse(text) : null;
+  if (res.status === 401 && !path.startsWith('/auth/login')) {
+    tokenStore.clear();
+    onUnauthorized?.();
+  }
+  if (!res.ok) {
+    const msg = body?.message
+      ? Array.isArray(body.message)
+        ? body.message.join(', ')
+        : body.message
+      : `Something went wrong (HTTP ${res.status}).`;
+    throw new ApiError(msg, res.status);
+  }
+  return body as T;
+}
+
+function safeParse(s: string) {
+  try {
+    return JSON.parse(s);
+  } catch {
+    return null;
+  }
+}
+
+export const api = {
+  // ---- auth ----
+  login: (email: string, password: string) =>
+    req<{ accessToken: string; user: AuthUser }>(`/auth/login`, {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+  me: () => req<AuthUser>(`/auth/me`),
+
+  // ---- users (superadmin/admin) ----
+  listUsers: () => req<UserRow[]>(`/users`),
+  createUser: (input: { email: string; password: string; name?: string; role: Role }) =>
+    req<UserRow>(`/users`, { method: 'POST', body: JSON.stringify(input) }),
+  updateUser: (id: number, input: Partial<{ name: string; role: Role; isActive: boolean; password: string }>) =>
+    req<UserRow>(`/users/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+  deleteUser: (id: number) => req<{ deleted: boolean }>(`/users/${id}`, { method: 'DELETE' }),
+
+  listVehicles: (search: string, page = 1, source = '') =>
+    req<VehicleList>(
+      `/vehicles?search=${encodeURIComponent(search)}&page=${page}` +
+        (source ? `&source=${encodeURIComponent(source)}` : ''),
+    ),
+
+  getVehicle: (vin: string) => req<VehicleDetail>(`/vehicles/${encodeURIComponent(vin)}`),
+
+  submitVin: (vin: string, force = false) =>
+    req<any>(`/collect/submit?force=${force}`, {
+      method: 'POST',
+      body: JSON.stringify({ vin }),
+    }),
+
+  collectVin: (vin: string, force = false) =>
+    req<CollectResult>(`/collect/vin?force=${force}`, {
+      method: 'POST',
+      body: JSON.stringify({ vin }),
+    }),
+
+  importCsv: (source: 'copart' | 'iaai') =>
+    req<{ rows: number; skipped: number }>(`/import/${source}`, { method: 'POST' }),
+
+  scrape: (source: 'copart' | 'iaai' | 'autoastat', vin?: string) =>
+    req<{ message: string }>(`/scrape/${source}`, {
+      method: 'POST',
+      body: JSON.stringify(vin ? { vin } : {}),
+    }),
+
+  collectCarfax: (vin: string, force = false) =>
+    req<{ status: string; cached: boolean }>(`/carfax/collect?force=${force}`, {
+      method: 'POST',
+      body: JSON.stringify({ vin }),
+    }),
+
+  collectAutohelperbot: (vin: string, force = false) =>
+    req<{ vin: string; cached: boolean; queued?: boolean; jobId?: number; message?: string }>(
+      `/autohelperbot/collect?force=${force}`,
+      { method: 'POST', body: JSON.stringify({ vin }) },
+    ),
+
+  carfaxPdfUrl: (vin: string) => `/api/carfax/${encodeURIComponent(vin)}/pdf`,
+
+  // ---- settings / spend cap ----
+  settings: () => req<any>(`/settings`),
+  spendStatus: () => req<any>(`/settings/spend`),
+  setSpendCap: (body: { monthlyUsd?: number; enabled?: boolean }) =>
+    req<any>(`/settings/spend-cap`, { method: 'PATCH', body: JSON.stringify(body) }),
+  setCriteria: (body: any) =>
+    req<any>(`/settings/sourcing-criteria`, { method: 'PATCH', body: JSON.stringify(body) }),
+
+  // ---- discovery ----
+  discoveryCandidates: (status = '') => req<any>(`/discovery/candidates?status=${status}`),
+  discoveryStats: () => req<any>(`/discovery/stats`),
+  discoveryScan: () => req<any>(`/discovery/scan`, { method: 'POST' }),
+  setCandidateStatus: (id: number, status: string) =>
+    req<any>(`/discovery/candidates/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  queueStats: () => req<any>(`/gathering/queue`),
+
+  // ---- workers (scrape jobs) ----
+  workerJobs: (limit = 50) => req<WorkerJobRow[]>(`/workers/jobs?limit=${limit}`),
+  workerEnqueue: (source: string, args: Record<string, unknown> = {}) =>
+    req<any>(`/workers/jobs`, { method: 'POST', body: JSON.stringify({ source, args }) }),
+  workerCancel: (id: number) => req<any>(`/workers/jobs/${id}/cancel`, { method: 'POST' }),
+  workerSchedules: () => req<any>(`/workers/schedules`),
+  workerSetSchedule: (source: string, patch: Record<string, unknown>) =>
+    req<any>(`/workers/schedules/${source}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+
+  // ---- admin ----
+  adminOverview: () => req<any>(`/admin/overview`),
+  adminLookups: (search = '') => req<any[]>(`/admin/lookups?search=${encodeURIComponent(search)}`),
+
+  // ---- gathering / my lookups ----
+  myLookups: () => req<MyLookup[]>(`/my/lookups`),
+  vinStatus: (vin: string) => req<any>(`/vehicles/${encodeURIComponent(vin)}/status`),
+  statusVocabulary: () => req<{ statuses: string[]; labels: Record<string,string> }>(`/gathering/status-vocabulary`),
+
+  // ---- myauto.ge ----
+  myautoStats: () => req<MyautoStats>(`/myauto/stats`),
+  myautoAnalytics: () => req<MyautoAnalytics>(`/myauto/analytics`),
+  myautoListings: (search = '', page = 1) =>
+    req<{ items: MyautoListing[]; total: number; page: number; pageSize: number }>(
+      `/myauto/listings?search=${encodeURIComponent(search)}&page=${page}`),
+  myautoOne: (carId: string) => req<any>(`/myauto/listings/${encodeURIComponent(carId)}`),
+  myautoCollect: (maxPages = 40) =>
+    req<CollectNewResult>(`/myauto/collect`, { method: 'POST', body: JSON.stringify({ maxPages }) }),
+
+  runs: (vin?: string) =>
+    req<RunRow[]>(`/runs?limit=${vin ? 50 : 30}${vin ? `&vin=${encodeURIComponent(vin)}` : ''}`),
+};
+
+const TERMINAL_JOB_STATUSES = ['success', 'error', 'cancelled'];
+
+/**
+ * Poll the scrape-job queue until a job reaches a terminal state.
+ * Scrapes run on the worker fleet, so "trigger" endpoints return a jobId and
+ * the UI watches it — this is the shared watcher.
+ */
+export async function waitForWorkerJob(
+  jobId: number,
+  { intervalMs = 3000, timeoutMs = 30 * 60_000 }: { intervalMs?: number; timeoutMs?: number } = {},
+): Promise<WorkerJobRow> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, intervalMs));
+    const jobs = await api.workerJobs(50);
+    const job = jobs.find((j) => j.id === jobId);
+    if (job && TERMINAL_JOB_STATUSES.includes(job.status)) return job;
+  }
+  throw new ApiError('The job is taking unusually long — check Admin → Workers for its status.');
+}

@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vinworker"
+version = "1.0.0"
+description = "VIN Central scraper worker: queue workers, supervisor, scheduler and CLI for the browser scrapers"
+requires-python = ">=3.9"
+dependencies = [
+    "playwright==1.47.0",
+    "python-dotenv==1.0.1",
+    "requests==2.32.3",
+]
+
+[project.scripts]
+vinworker = "vinworker.cli:main"
+
+[tool.setuptools]
+packages = ["vinworker", "vinworker.handlers"]
+# The standalone Playwright scrapers stay importable top-level modules:
+# handlers import them, and the backend's RAD_DIR local-dev path spawns them.
+py-modules = [
+    "scraper",
+    "iaai_scraper",
+    "myauto_scraper",
+    "autohelperbot_scraper",
+    "autoastat_scraper",
+]

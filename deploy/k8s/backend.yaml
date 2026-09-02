@@ -1,0 +1,124 @@
+# API replicas. These serve HTTP only — SCHEDULER_ENABLED=false keeps their
+# @Cron handlers dormant so schedules are not dispatched N times a minute.
+# The single scheduler instance is defined further down.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: vin-central
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: backend }
+  template:
+    metadata:
+      labels: { app: backend, role: api }
+    spec:
+      # Pull secret for the private GitLab container registry. Create with:
+      #   kubectl -n vin-central create secret docker-registry gitlab-registry \
+      #     --docker-server=registry.gitlab.com \
+      #     --docker-username=<deploy-token-user> --docker-password=<deploy-token>
+      imagePullSecrets:
+        - name: gitlab-registry
+      containers:
+        - name: backend
+          # Immutable tag — CI substitutes the commit SHA so rollbacks work.
+          image: REGISTRY/vin-central-backend:IMAGE_TAG
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3001
+          envFrom:
+            - secretRef: { name: vin-central-secrets }
+          env:
+            - name: PORT
+              value: "3001"
+            - name: DB_SYNC
+              value: "false" # schema is owned by migrations
+            - name: DB_MIGRATE
+              value: "false" # only the scheduler instance applies migrations
+            - name: SCHEDULER_ENABLED
+              value: "false"
+          resources:
+            requests: { cpu: 500m, memory: 512Mi }
+            limits: { cpu: "1", memory: 1Gi }
+          readinessProbe:
+            httpGet: { path: /api/health/ready, port: 3001 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /api/health/live, port: 3001 }
+            initialDelaySeconds: 20
+            periodSeconds: 20
+---
+# Exactly one scheduler. Runs the same image with the cron handlers enabled and
+# applies pending migrations on boot. Deliberately NOT part of the backend
+# Service, so user traffic never competes with scheduled work.
+# Keep replicas at 1 — two would reintroduce duplicate scheduling.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend-scheduler
+  namespace: vin-central
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # never run two schedulers, not even during a rollout
+  selector:
+    matchLabels: { app: backend-scheduler }
+  template:
+    metadata:
+      labels: { app: backend-scheduler, role: scheduler }
+    spec:
+      imagePullSecrets:
+        - name: gitlab-registry
+      containers:
+        - name: backend
+          image: REGISTRY/vin-central-backend:IMAGE_TAG
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3001
+          envFrom:
+            - secretRef: { name: vin-central-secrets }
+          env:
+            - name: PORT
+              value: "3001"
+            - name: DB_SYNC
+              value: "false"
+            - name: DB_MIGRATE
+              value: "true" # single writer applies migrations before serving
+            - name: SCHEDULER_ENABLED
+              value: "true"
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: 500m, memory: 1Gi }
+          readinessProbe:
+            httpGet: { path: /api/health/ready, port: 3001 }
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /api/health/live, port: 3001 }
+            initialDelaySeconds: 30
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: vin-central
+spec:
+  # role: api excludes the scheduler pod from user traffic.
+  selector: { app: backend, role: api }
+  ports:
+    - port: 3001
+      targetPort: 3001
+---
+# Keep at least one API pod during node drains.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: backend
+  namespace: vin-central
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: backend }

@@ -1,0 +1,8 @@
+.env
+.pw-profile*/
+data/
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/

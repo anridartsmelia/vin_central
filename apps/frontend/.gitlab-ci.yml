@@ -1,0 +1,59 @@
+# VIN Central — frontend (React + Vite, served by nginx)
+#
+# Required CI/CD variables:
+#   KUBE_CONFIG   base64-encoded kubeconfig (masked, protected)
+#   KUBE_NAMESPACE  optional, defaults to vin-central
+
+stages: [check, build, deploy]
+
+variables:
+  IMAGE: $CI_REGISTRY_IMAGE
+  TAG: $CI_COMMIT_SHORT_SHA
+  KUBE_NAMESPACE: vin-central
+
+# Type-checks and builds the SPA. The API base URL is relative ("/api"), so
+# there is nothing environment-specific baked into the bundle.
+check:
+  stage: check
+  image: node:20-alpine
+  cache:
+    key:
+      files: [package-lock.json]
+    paths: [.npm/]
+  script:
+    - npm ci --cache .npm --prefer-offline
+    - npm run build
+  artifacts:
+    expire_in: 1 hour
+    paths: [dist/]
+
+build:
+  stage: build
+  image: docker:27
+  services: [docker:27-dind]
+  needs: [check]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker build --pull -t "$IMAGE:$TAG" -t "$IMAGE:latest" .
+    - docker push "$IMAGE:$TAG"
+    - docker push "$IMAGE:latest"
+    - echo "Pushed $IMAGE:$TAG"
+
+deploy:
+  stage: deploy
+  image: bitnami/kubectl:1.30
+  needs: [build]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+  environment:
+    name: production
+  before_script:
+    - echo "$KUBE_CONFIG" | base64 -d > /tmp/kubeconfig
+    - export KUBECONFIG=/tmp/kubeconfig
+  script:
+    - kubectl -n "$KUBE_NAMESPACE" set image deploy/frontend frontend="$IMAGE:$TAG"
+    - kubectl -n "$KUBE_NAMESPACE" rollout status deploy/frontend --timeout=5m

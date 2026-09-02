@@ -1,0 +1,5 @@
+.venv
+data
+.pw-profile*
+.env
+__pycache__

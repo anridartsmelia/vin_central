@@ -1,0 +1,96 @@
+# VIN Central — backend (NestJS API)
+#
+# This repo also carries deploy/ (Kubernetes manifests, DEVOPS.md, compose) and
+# docs/, because the manifests span all three services and belong with none of
+# them individually. Doc- or manifest-only commits skip the image build.
+#
+# check → build → deploy. Images are tagged with the commit SHA so a rollback
+# is always possible; `latest` is published for convenience, never deployed.
+#
+# Required CI/CD variables (Settings → CI/CD → Variables):
+#   KUBE_CONFIG     base64-encoded kubeconfig for the namespace (masked, protected)
+#   KUBE_NAMESPACE  optional, defaults to vin-central
+
+stages: [check, build, deploy]
+
+variables:
+  IMAGE: $CI_REGISTRY_IMAGE
+  TAG: $CI_COMMIT_SHORT_SHA
+  KUBE_NAMESPACE: vin-central
+
+.app-changes: &app-changes
+  - src/**/*
+  - package*.json
+  - tsconfig*.json
+  - nest-cli.json
+  - Dockerfile
+
+# There is no test suite yet — a clean TypeScript build is the current gate.
+# Add `npm test` here as soon as tests exist.
+check:
+  stage: check
+  image: node:20-alpine
+  cache:
+    key:
+      files: [package-lock.json]
+    paths: [.npm/]
+  script:
+    - npm ci --cache .npm --prefer-offline
+    - npm run build
+  artifacts:
+    expire_in: 1 hour
+    paths: [dist/]
+
+# Catches YAML and schema errors in the manifests without touching the cluster.
+validate-manifests:
+  stage: check
+  image: bitnami/kubectl:1.30
+  rules:
+    - changes: [deploy/k8s/**/*]
+  script:
+    - |
+      for f in deploy/k8s/*.yaml; do
+        case "$f" in *example*) continue;; esac
+        echo "── $f"
+        sed 's|REGISTRY|registry.example.com|g; s|IMAGE_TAG|validate|g' "$f" \
+          | kubectl apply --dry-run=client -f - >/dev/null
+      done
+    - echo "manifests are valid"
+
+build:
+  stage: build
+  image: docker:27
+  services: [docker:27-dind]
+  needs: [check]
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: *app-changes
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker build --pull -t "$IMAGE:$TAG" -t "$IMAGE:latest" .
+    - docker push "$IMAGE:$TAG"
+    - docker push "$IMAGE:latest"
+    - echo "Pushed $IMAGE:$TAG"
+
+# Manual on purpose: the scheduler applies database migrations on boot, so a
+# deploy can change schema. Someone should choose the moment.
+deploy:
+  stage: deploy
+  image: bitnami/kubectl:1.30
+  needs: [build]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+  environment:
+    name: production
+  before_script:
+    - echo "$KUBE_CONFIG" | base64 -d > /tmp/kubeconfig
+    - export KUBECONFIG=/tmp/kubeconfig
+  script:
+    # Both deployments run this image. The scheduler rolls first so migrations
+    # are applied before the API replicas start serving requests.
+    - kubectl -n "$KUBE_NAMESPACE" set image deploy/backend-scheduler backend="$IMAGE:$TAG"
+    - kubectl -n "$KUBE_NAMESPACE" rollout status deploy/backend-scheduler --timeout=5m
+    - kubectl -n "$KUBE_NAMESPACE" set image deploy/backend backend="$IMAGE:$TAG"
+    - kubectl -n "$KUBE_NAMESPACE" rollout status deploy/backend --timeout=5m
