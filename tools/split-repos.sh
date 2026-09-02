@@ -4,10 +4,13 @@
 #   ./tools/split-repos.sh ~/vin-split
 #   cd ~/vin-split/vin-central-backend && git remote add origin git@gitlab.com:org/vin-central-backend.git && git push -u origin main
 #
-# Layout produced:
-#   vin-central-backend    apps/backend at the root, plus deploy/ and docs/
-#   vin-central-frontend   apps/frontend at the root
-#   vin-central-scrapers   apps/scrapers at the root
+# Layout produced (local dir -> GitLab project it was pushed to):
+#   vin-central-backend    apps/backend + deploy/ + docs/  -> vin_central_backend
+#   vin-central-frontend   apps/frontend                   -> vin_central_frontend
+#   vin-central-scrapers   apps/scrapers                   -> vin_central_automation
+#
+# Remotes (self-hosted GitLab, HTTPS — the server does not expose SSH):
+#   https://gitlab.caucasusauto.com/anri.dartsmelia/<project>.git
 #
 # deploy/ and docs/ ride with the backend because the manifests reference all
 # three images and belong to no single app.
@@ -88,9 +91,12 @@ cat <<EOF
 
 Done. Next:
 
-  cd $OUT/<repo>
-  git remote add origin git@gitlab.com:<org>/<repo>.git
+  cd $OUT/vin-central-backend
+  git remote add origin https://gitlab.caucasusauto.com/anri.dartsmelia/vin_central_backend.git
   git push -u origin main
+
+  # frontend -> vin_central_frontend
+  # scrapers -> vin_central_automation   (note the name)
 
 Then in each GitLab project set the CI/CD variables:
   KUBE_CONFIG      base64-encoded kubeconfig   (masked + protected)
