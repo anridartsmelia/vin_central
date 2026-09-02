@@ -55,7 +55,7 @@ cd apps/backend && npm install && cp .env.example .env && npm run start
 cd apps/frontend && npm install && npm run dev
 
 # Scrapers / worker (real browser; credentials in apps/scrapers/.env)
-cd apps/scrapers && pip install -e . && vinworker start --workers 2
+cd apps/scrapers && pip install -U pip && pip install -e . && vinworker start --workers 2
 ```
 
 ## Deploy

@@ -30,10 +30,16 @@ apps/scrapers/
 ```bash
 cd apps/scrapers
 python3 -m venv .venv && source .venv/bin/activate
+pip install --upgrade pip       # editable installs need pip >= 21.3 (PEP 660)
 pip install -e .
-python -m playwright install chromium
+python -m playwright install chromium   # once per machine, ~1 min
 cp .env.example .env            # fill credentials + BACKEND_URL + WORKER_TOKEN
 ```
+
+> The `pip install --upgrade pip` step is not optional on macOS: the system
+> Python 3.9 ships pip 21.2, which rejects `pip install -e .` with
+> *"File setup.py not found … editable mode currently requires a
+> setuptools-based build"*. CI uses `python:3.11-slim` and is unaffected.
 
 ## Running workers
 

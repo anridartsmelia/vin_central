@@ -72,7 +72,40 @@ overlaps two of them.
 
 ---
 
-## 3. Images
+## 3. Images and CI
+
+### Repositories
+
+Three GitLab projects, each with its own `.gitlab-ci.yml` at the root:
+
+| Repo | Contains |
+| --- | --- |
+| `vin-central-backend` | the API — **plus `deploy/` and `docs/`**, since the manifests span all three services |
+| `vin-central-frontend` | the web app |
+| `vin-central-scrapers` | vinworker + the Playwright scripts |
+
+Per-project CI/CD variables (Settings → CI/CD → Variables):
+
+| Variable | Value | Flags |
+| --- | --- | --- |
+| `KUBE_CONFIG` | base64-encoded kubeconfig scoped to the namespace | masked, protected |
+| `KUBE_NAMESPACE` | `vin-central` (optional, this is the default) | |
+
+Registry credentials come from GitLab's built-in `$CI_REGISTRY_*` — nothing to set.
+
+### Pipeline
+
+`check → build → deploy` in every repo. `check` runs on every commit (TypeScript
+build, or package install + import check for Python — **there is no test suite
+yet**; add it to this stage when there is). `build` runs on the default branch,
+tagging the image with the commit SHA. `deploy` is **manual** — a backend deploy
+can apply database migrations, and a worker deploy interrupts running scrapes,
+so both should be a deliberate click.
+
+Backend deploys roll `backend-scheduler` first (so migrations land) before the
+API replicas. Doc- and manifest-only commits skip the image build.
+
+### Manual builds
 
 Each application directory is a self-contained Docker build context — nothing
 reaches outside its own folder, so the three can live in separate repositories.
@@ -168,9 +201,12 @@ kubectl apply -f k8s/namespace.yaml
 
 kubectl -n vin-central create secret docker-registry gitlab-registry ...   # §3
 
-cp k8s/secrets.example.yaml secrets.yaml                  # fill in
-cp k8s/worker-secrets.example.yaml worker-secrets.yaml    # fill in
-kubectl apply -f secrets.yaml -f worker-secrets.yaml
+# Secrets: fill two plain KEY=value files (start from the .env.example files
+# in the backend and scrapers repos), then generate both Secrets at once.
+# This avoids hand-editing YAML — the Google Drive private key in particular
+# is easy to break with wrong quoting. It also fails if the two WORKER_TOKEN
+# values disagree, which would otherwise 401 every worker.
+./make-secrets.sh backend.env worker.env | kubectl apply -f -
 
 # Apply backend first — the frontend's nginx resolves the `backend` service
 # name at startup and will crash-loop if the Service does not exist yet.
@@ -272,7 +308,7 @@ This shapes the deployment and is not a configuration problem.
 
 ```bash
 cd apps/scrapers
-pip install -e . && python -m playwright install chromium
+pip install -U pip && pip install -e . && python -m playwright install chromium
 BACKEND_URL=https://vin.<company>.com \
 WORKER_TOKEN=<same as cluster> \
   vinworker start --workers 2
@@ -342,10 +378,10 @@ API call. Set it in Admin → Settings on day one.
 | --- | --- |
 | Provision managed Postgres + backups | DevOps |
 | Create registry pull secret, node pool, DNS, TLS issuer | DevOps |
+| Set `KUBE_CONFIG` CI/CD variable in each of the 3 GitLab projects | DevOps |
 | Fill Google Drive service-account values, verify one CarFax fetch | DevOps + app owner |
 | Set the ingress host (currently `vin.yourcompany.com`) | DevOps |
-| CI pipelines (build → push → deploy) for the 3 repos | Not yet written |
-| Choose secrets tooling | DevOps |
+| Choose secrets tooling (plain Secrets today) | DevOps |
 | Provision the office worker machine | IT |
 | Load test to right-size replicas and resources | DevOps |
 
