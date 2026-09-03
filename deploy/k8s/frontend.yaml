@@ -19,6 +19,17 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80
+          env:
+            # Where the browser sends API calls.
+            #   /api                  same-origin, proxied via BACKEND_UPSTREAM
+            #   https://api.host/api  browser calls the backend directly;
+            #                         the backend must then set FRONTEND_ORIGIN
+            - name: API_BASE_URL
+              value: "/api"
+            # host:port of the backend Service, for the same-origin proxy only.
+            # MUST match the real Service name in this namespace.
+            - name: BACKEND_UPSTREAM
+              value: "backend:3001"
           resources:
             requests: { cpu: 100m, memory: 128Mi }
             limits: { cpu: 250m, memory: 256Mi }

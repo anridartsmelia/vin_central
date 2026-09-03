@@ -45,6 +45,29 @@ def _job_args(opts: argparse.Namespace) -> dict:
     return args
 
 
+def _explain_missing_token(cfg: Settings) -> None:
+    """Say exactly what was checked — "WORKER_TOKEN is not set" alone gives an
+    operator nothing to act on when a secret failed to mount."""
+    from .config import env_file_candidates
+
+    used = getattr(Settings, "env_file_used", None)
+    print("ERROR: WORKER_TOKEN is not set — the worker cannot authenticate.\n", file=sys.stderr)
+    if used:
+        print(f"  Loaded an env file from: {used}", file=sys.stderr)
+        print("  ...but it did not define WORKER_TOKEN.\n", file=sys.stderr)
+    else:
+        print("  No .env file was found. Looked in:", file=sys.stderr)
+        for p in env_file_candidates(Path(cfg.home)):
+            print(f"    - {p}", file=sys.stderr)
+        print(file=sys.stderr)
+    print("  Fix by either:", file=sys.stderr)
+    print("    * setting WORKER_TOKEN as an environment variable (preferred in", file=sys.stderr)
+    print("      Kubernetes: envFrom a Secret), or", file=sys.stderr)
+    print("    * mounting the .env at one of the paths above, or", file=sys.stderr)
+    print("    * pointing ENV_FILE at wherever it is mounted.\n", file=sys.stderr)
+    print("  It must match the backend's WORKER_TOKEN exactly.", file=sys.stderr)
+
+
 def _print_job(job: dict) -> None:
     finished = job.get("finishedAt") or ""
     result = job.get("result") or {}
@@ -58,7 +81,7 @@ def _print_job(job: dict) -> None:
 
 def cmd_start(cfg: Settings, opts: argparse.Namespace) -> int:
     if not cfg.worker_token:
-        print("ERROR: WORKER_TOKEN is not set", file=sys.stderr)
+        _explain_missing_token(cfg)
         return 1
 
     from .worker import Worker, install_signal_handlers

@@ -28,6 +28,40 @@ def _find_home() -> Path:
     return Path.cwd()
 
 
+def env_file_candidates(home: Path) -> list:
+    """Places a mounted .env might live, most specific first.
+
+    Secret managers mount files wherever their tooling defaults to, so relying
+    on a single hard-coded path turns a mount-path mismatch into a bare
+    "WORKER_TOKEN is not set". Set $ENV_FILE to skip the search entirely.
+    """
+    explicit = os.getenv("ENV_FILE")
+    if explicit:
+        return [Path(explicit)]
+    return [
+        home / ".env",
+        Path.cwd() / ".env",
+        Path("/app/.env"),
+        Path("/etc/vinworker/.env"),
+        Path("/etc/secrets/.env"),
+        Path("/vault/secrets/.env"),
+        Path("/secrets/.env"),
+    ]
+
+
+def load_env_file(home: Path) -> "Path | None":
+    """Load the first .env found. Returns the path used, or None."""
+    seen = set()
+    for path in env_file_candidates(home):
+        if path in seen:
+            continue
+        seen.add(path)
+        if path.is_file():
+            load_dotenv(path)  # does not override real env vars
+            return path
+    return None
+
+
 @dataclass(frozen=True)
 class Settings:
     backend_url: str
@@ -46,7 +80,8 @@ class Settings:
     @classmethod
     def from_env(cls) -> "Settings":
         home = _find_home()
-        load_dotenv(home / ".env")  # no-op if absent; env vars win
+        # Real environment variables always win; a mounted file is the fallback.
+        cls.env_file_used = load_env_file(home)
         return cls(
             backend_url=os.getenv("BACKEND_URL", "http://localhost:3001").rstrip("/"),
             worker_token=os.getenv("WORKER_TOKEN", ""),
