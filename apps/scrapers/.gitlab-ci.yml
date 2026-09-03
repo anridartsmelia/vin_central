@@ -1,59 +1,38 @@
-# VIN Central — scrapers (vinworker: Playwright browser scrapers + queue worker)
+# VIN Central — automation (vinworker: Playwright scrapers + queue worker)
 #
-# Required CI/CD variables:
-#   KUBE_CONFIG   base64-encoded kubeconfig (masked, protected)
-#   KUBE_NAMESPACE  optional, defaults to vin-central
-
-stages: [check, build, deploy]
+# Build, Vault fetch and deploy all come from the shared DevOps template.
+# This file only supplies this project's variables plus a pre-flight check.
+#
+# NOTE FOR DEVOPS: the template below is the *frontend* one. Please confirm the
+# correct template for a Python/Playwright service — this app needs no static
+# asset handling and its image is ~1.8 GB, so build timeouts may differ.
+include:
+  - project: root/DevOps
+    ref: 'feature/vault'
+    file: 'pipeline-templates/gitlab-ci-frontend-template.yml'
 
 variables:
-  IMAGE: $CI_REGISTRY_IMAGE
-  TAG: $CI_COMMIT_SHORT_SHA
-  KUBE_NAMESPACE: vin-central
+  # The worker exposes no HTTP port — it is an outbound-only queue poller.
+  # Set only because the template expects it; nothing listens on it.
+  APPLICATION_PORT: "3001"
 
-# No test suite yet. This gate proves the package installs, every module
-# imports, and the CLI wires up — which catches the common breakages.
+  # Vault KV v2: GET /v1/cai/data/<path>, secret key must be exactly ".env"
+  # with a dotenv KEY=value body. These are THIS app's paths.
+  TEST_VAULT_PATH: "test/vin-central/automation"
+  PROD_VAULT_PATH: "prod/vin-central/automation"
+
+# Pre-flight gate. There is no test suite yet; this proves the package
+# installs, every handler module imports, and the CLI wires up — which catches
+# the breakages that actually happen. Add `pytest` here once tests exist.
+#
+# Uses the built-in `.pre` stage so it cannot collide with whatever stages the
+# shared template defines.
 check:
-  stage: check
+  stage: .pre
   image: python:3.11-slim
   script:
+    - pip install --no-cache-dir --upgrade pip
     - pip install --no-cache-dir -e .
     - python -m compileall -q vinworker/ *.py
     - vinworker --version
-    - vinworker sources          # imports every handler module
-    - vinworker healthcheck || true   # exits 1 with no heartbeat; just proving it runs
-
-build:
-  stage: build
-  image: docker:27
-  services: [docker:27-dind]
-  needs: [check]
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-    - if: $CI_COMMIT_TAG
-  script:
-    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    # ~1.8 GB image (Chromium in the Playwright base) — expect slow first builds.
-    - docker build --pull -t "$IMAGE:$TAG" -t "$IMAGE:latest" .
-    - docker push "$IMAGE:$TAG"
-    - docker push "$IMAGE:latest"
-    - echo "Pushed $IMAGE:$TAG"
-
-# Manual: a rolling update interrupts any scrape in flight. The pod gets 150s
-# to finish, and the backend reaps anything longer after 45 min — but a long
-# Copart run is worth waiting out rather than throwing away.
-deploy:
-  stage: deploy
-  image: bitnami/kubectl:1.30
-  needs: [build]
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: manual
-  environment:
-    name: production
-  before_script:
-    - echo "$KUBE_CONFIG" | base64 -d > /tmp/kubeconfig
-    - export KUBECONFIG=/tmp/kubeconfig
-  script:
-    - kubectl -n "$KUBE_NAMESPACE" set image deploy/scraper-worker worker="$IMAGE:$TAG"
-    - kubectl -n "$KUBE_NAMESPACE" rollout status deploy/scraper-worker --timeout=10m
+    - vinworker sources # imports every handler module

@@ -1,0 +1,37 @@
+# Load the Vault-fetched .env that CI baked into the image.
+#
+# This is an *.envsh file, which the nginx entrypoint SOURCES rather than
+# executes, so the exports below reach the later scripts. It must run before
+# 20-envsubst-on-templates.sh, which needs BACKEND_UPSTREAM already set.
+#
+# Precedence: real environment variable > baked .env > default. That means the
+# same image works whether config arrives at build time (current pipeline) or
+# at runtime via `envFrom` a Kubernetes Secret.
+#
+# Values are extracted key-by-key rather than by sourcing the file: a .env is
+# not a shell script, and sourcing one containing an unquoted value with spaces
+# (say DATABASE_URL=REPLACE_ME postgres://...) would try to execute part of it.
+
+VIN_ENV_FILE="${VIN_ENV_FILE:-/etc/nginx/vin.env}"
+
+_vin_read_key() {
+    [ -f "$VIN_ENV_FILE" ] || return 1
+    grep -E "^$1=" "$VIN_ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- \
+        | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'\$//"
+}
+
+# Only consult the file for variables not already provided by the environment.
+if [ -z "${API_BASE_URL:-}" ]; then
+    API_BASE_URL="$(_vin_read_key API_BASE_URL || true)"
+fi
+if [ -z "${BACKEND_UPSTREAM:-}" ]; then
+    BACKEND_UPSTREAM="$(_vin_read_key BACKEND_UPSTREAM || true)"
+fi
+
+# envsubst renders ${BACKEND_UPSTREAM} into the nginx config, so it must never
+# be empty — an empty value would produce `proxy_pass http://;` and nginx would
+# refuse to start.
+export API_BASE_URL="${API_BASE_URL:-/api}"
+export BACKEND_UPSTREAM="${BACKEND_UPSTREAM:-backend:3001}"
+
+echo "[vin-env] API_BASE_URL=${API_BASE_URL} BACKEND_UPSTREAM=${BACKEND_UPSTREAM}"

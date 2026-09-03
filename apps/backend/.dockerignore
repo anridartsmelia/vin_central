@@ -1,6 +1,8 @@
 node_modules
 dist
-.env
+# .env is NOT ignored: CI fetches it from Vault and bakes it into
+# the image (see Dockerfile). Beware — a local .env present during
+# `docker build` would be baked in too.
 *.log
 storage
 .git
