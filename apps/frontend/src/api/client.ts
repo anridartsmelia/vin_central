@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../config';
 import type {
   AuthUser, CollectNewResult, CollectResult, MyautoAnalytics, MyautoListing, MyautoStats,
   MyLookup, Role, RunRow, UserRow, VehicleDetail, VehicleList, WorkerJobRow,
@@ -27,7 +28,7 @@ async function req<T>(path: string, opts?: RequestInit): Promise<T> {
   const token = tokenStore.get();
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetch(`${API_BASE_URL}${path}`, {
       ...opts,
       headers: {
         'Content-Type': 'application/json',
@@ -121,7 +122,7 @@ export const api = {
       { method: 'POST', body: JSON.stringify({ vin }) },
     ),
 
-  carfaxPdfUrl: (vin: string) => `/api/carfax/${encodeURIComponent(vin)}/pdf`,
+  carfaxPdfUrl: (vin: string) => `${API_BASE_URL}/carfax/${encodeURIComponent(vin)}/pdf`,
 
   // ---- settings / spend cap ----
   settings: () => req<any>(`/settings`),
