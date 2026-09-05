@@ -327,6 +327,133 @@ worth querying.
 
 ---
 
+## 4d. Human in the loop
+
+The system proposes; a person disposes. Every assessment is reviewable, and review is a
+first-class part of the data model — not a comment box bolted on afterwards.
+
+### Assessment lifecycle
+
+```
+  queued → assessed ─┬─→ auto_final          rules-only rejects; nothing to judge
+                     │
+                     └─→ awaiting_review ──→ reviewed ──→ final
+                                              ├ confirmed
+                                              ├ overridden  (+ reason, required)
+                                              └ needs_data  (→ re-queue with more evidence)
+```
+
+**What lands in the review queue** — not everything, or reviewers stop reading:
+
+| Route | Why |
+| --- | --- |
+| `ELIGIBLE — DOLL RISK` | Always. This is precisely the judgment call a human should make. |
+| Confidence below threshold | The model said so itself. |
+| Vision ran but photo coverage was poor | Conclusion rests on incomplete evidence. |
+| Damage code unmapped by the taxonomy | A person decides, and the mapping is learned. |
+| Rules and model disagree | The interesting cases live here. |
+
+A clean `REJECTED` on `FLOOD` needs no review. A clean `ELIGIBLE` with no doll signals needs
+no review. Spend human attention where it changes outcomes.
+
+### What a reviewer can say
+
+Three distinct kinds of feedback, because they teach different things:
+
+1. **Verdict correction** — "this should have been rejected". Trains the rules and the
+   judgment prompt.
+2. **Signal correction** — "that isn't overspray, it's a reflection", "this auction record
+   is a duplicate, not a second sale". Trains the vision prompt and the signal extraction
+   independently of the verdict. Without this, a right answer for the wrong reason looks
+   identical to a right answer.
+3. **Outcome feedback** — recorded much later: *we guaranteed this car and it cost us
+   1,800 GEL*, or *it was fine*. This is the only ground truth in the system and by far the
+   most valuable label. It arrives weeks after the decision, so it must be capturable
+   independently, against the VIN, long after the assessment closed.
+
+Overrides require a reason — free text plus a category. An override with no reason is a lost
+training example.
+
+### Roles
+
+Reuse the existing three: **expert** reviews and confirms; **admin** overrides; **superadmin**
+edits rules and taxonomy. An override is a business decision with money attached and should
+carry a name — every review row stores the user, the timestamp and the prior value.
+
+### Closing the loop
+
+Feedback does **not** silently change model behaviour. It flows through a deliberate cycle:
+
+```
+overrides + outcomes  →  golden set  →  prompt / rule / taxonomy change
+                                     →  replay whole golden set
+                                     →  compare metrics vs previous version
+                                     →  ship as a new version, or don't
+```
+
+This is the difference between a system that improves and one that drifts. A prompt tweak
+that fixes today's complaint and quietly breaks four older cases is invisible without the
+replay step.
+
+---
+
+## 4e. Context and memory — three different things
+
+Short answer: **yes to context, no to conversational memory, and learning happens outside
+the context window.** These get conflated constantly and the distinction matters here.
+
+### 1. Per-decision context — bounded, and not a problem
+
+Everything one evaluation needs: canonical damage, odometer, title codes, auction history,
+extracted CarFax events, computed doll signals, and a handful of photos. That is a few
+thousand tokens of structured data plus images — far inside Claude Opus 5's 1M window. There
+is no context-pressure problem to engineer around.
+
+The discipline is the opposite one: **send less, not more.** Do not paste raw CarFax PDFs or
+twenty full-resolution photos "just in case". Send the extracted, normalised facts and the
+views that carry information. It is cheaper, and accuracy improves when the signal is not
+buried.
+
+### 2. Conversational memory — deliberately not used
+
+Each evaluation is a **fresh, independent request**. No chat history, no rolling session.
+
+This is a deliberate constraint, because a guarantee decision must be:
+
+- **Reproducible** — the same VIN with the same evidence gives the same verdict today and in
+  six months. History-dependent state destroys that.
+- **Replayable** — you must be able to re-run the back catalogue under new rules. Impossible
+  if decision #400 depended on decisions #1–399.
+- **Fair** — two identical cars must get identical answers, regardless of what was evaluated
+  before them.
+
+So: no compaction, no memory tool, no long-lived session. Those features exist for
+long-horizon agentic work, which this is not.
+
+### 3. Institutional learning — the thing you actually want
+
+Feedback should make the system better. It does that through **four mechanisms, none of
+which is the context window**:
+
+| Mechanism | What it is | Auditable? |
+| --- | --- | --- |
+| **Taxonomy growth** | Unknown damage strings, once mapped, are permanent | Yes — a data table |
+| **Rule refinement** | Thresholds and reason codes updated from overrides | Yes — versioned code |
+| **Prompt iteration** | Judgment/vision prompts revised against the golden set | Yes — versioned prompts |
+| **Retrieved examples** | A few similar past decisions *with human verdicts* included in the judgment prompt as few-shot grounding | Yes — if retrieval is deterministic |
+
+That last one is the closest thing to "the system remembering", and it is worth doing — but
+only under one condition: **retrieval must be deterministic.** Same VIN, same evidence, same
+examples selected. Select by a fixed rule (nearest neighbours on the signal vector, tie-broken
+by VIN) and record which example IDs were used in the assessment row. Then the decision is
+still perfectly replayable, and you get the benefit of the team's accumulated judgment.
+
+What to avoid: letting the model accumulate free-form notes about past cars. It feels like
+learning, it is unauditable, it drifts, and when a decision is challenged there is no way to
+say why the system believed what it believed.
+
+---
+
 ## 5. Architecture — reuse what exists
 
 Nothing here needs a new service.
@@ -438,10 +565,12 @@ invisible.
 | **M2** | LLM normalisation for unknown strings; spend metering; `ai_assessments` table | M1, Claude key in Vault |
 | **M3** | MarkItDown CarFax extraction → structured history events | M2, worker job type |
 | **M4** | Doll signals (SQL) + doll judgment, advisory only, shown in the UI | M3, golden set |
+| **M4b** | Review queue + override capture + outcome feedback against a VIN | M4 |
 | **M5** | Vision: restoration check feeding Phase 2 | M4, image pipeline |
 | **M6** | Phase 3 damage assessment → parts list | M5, parts taxonomy |
 | **M7** | Pricing table → full repair estimate | M6, your labour rates and parts prices |
 | **M8** | *(optional)* MCP server for ad-hoc team queries over assessments | M4+, assessments worth querying |
+| **M9** | *(optional)* Deterministic retrieved examples in the judgment prompt | enough reviewed assessments to retrieve from |
 
 The decision report (§4b) is not a milestone of its own — it is built incrementally with
 each phase. At M1 it already renders a real report: verdict, rule path, evidence, coverage.
