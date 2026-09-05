@@ -454,6 +454,151 @@ say why the system believed what it believed.
 
 ---
 
+## 4f. Dynamic rules — config, not code
+
+Rules change. Thresholds move, new damage codes appear, a make gets an exemption. Every one
+of those should be a dashboard edit, not a rebuild and a deploy.
+
+The whole decision policy therefore lives in a **versioned JSON ruleset**, authored in the
+admin UI and executed by a small interpreter. But the design has to resist one specific
+failure, so start there.
+
+### The trap: don't build a programming language
+
+Config-driven rules almost always decay the same way. You start with thresholds. Then you
+need "A **and** B". Then "A and (B **or** C)". Then nesting, then negation, then arithmetic
+— and eighteen months later you have an undocumented programming language with no type
+checker, no tests, no debugger and no one who fully understands it.
+
+Avoid it by **bounding expressiveness on purpose**:
+
+- **A closed vocabulary of predicates.** Each one is implemented and unit-tested in
+  TypeScript. The JSON can only combine predicates that exist — it cannot invent logic.
+- **A flat, ordered list of rules. First match wins.** No nesting, no boolean algebra. Need
+  an OR? Write two rules. This keeps every decision explainable as "rule #4 fired", which is
+  exactly what the report needs to say.
+- **One `except` clause per rule**, which covers the Toyota case without opening the door to
+  arbitrary nesting.
+
+If a policy genuinely cannot be expressed this way, that is a signal it needs a new
+predicate written in code and tested — not a more powerful config language.
+
+### Shape
+
+```jsonc
+{
+  "version": 4,
+  "status": "active",              // draft → active → archived, never edited in place
+  "activated_at": "2026-09-03T10:00:00Z",
+  "activated_by": "anri.dartsmelia@caucasusauto.com",
+
+  "phase1": {
+    "reject": [
+      { "id": "flood",   "when": { "damage_in": ["FLOOD"] },
+        "reason_code": "FLOOD_DAMAGE",  "message_ka": "ჩაძირული" },
+
+      { "id": "burn",    "when": { "damage_in": ["BURN", "BURN_ENGINE", "BURN_INTERIOR"] },
+        "reason_code": "BURN_DAMAGE",   "message_ka": "დამწვარი" },
+
+      { "id": "mileage", "when":   { "odometer_miles_gte": 150000 },
+        "except": { "make_in": ["TOYOTA", "LEXUS"] },      // ← handled by the next rule
+        "reason_code": "HIGH_MILEAGE",  "message_ka": "გარბენი 150,000+ მილი" },
+
+      { "id": "mileage_toyota", "when": { "make_in": ["TOYOTA", "LEXUS"],
+                                          "odometer_miles_gte": 200000 },
+        "reason_code": "HIGH_MILEAGE",  "message_ka": "გარბენი 200,000+ მილი" }
+    ],
+
+    "review": [
+      { "id": "no_damage_at_salvage", "when": { "damage_in": ["NO_VISIBLE_DAMAGE"] },
+        "reason_code": "DOLL_CANDIDATE", "route_to": "phase2" }
+    ],
+
+    "default": "eligible"
+  },
+
+  "phase2": {
+    "signals": [
+      { "id": "repeat_auction", "when": { "distinct_auction_years_gte": 2 }, "weight": 30 },
+      { "id": "insurer_chain",  "when": { "insurer_in_ownership_chain": true }, "weight": 25 },
+      { "id": "many_damages",   "when": { "damage_event_count_gte": 3 }, "weight": 20 }
+    ],
+    "review_threshold": 40,
+    "vision_threshold": 25          // below this, don't spend vision tokens
+  }
+}
+```
+
+Every rule carries an `id`, a `reason_code` and a Georgian message — so the decision report
+(§4b) writes itself from the ruleset rather than from hardcoded strings.
+
+### Lifecycle — and the feature that makes this safe
+
+```
+draft ──validate──► dry-run ──review impact──► activate (v+1) ──► previous archived
+```
+
+**The dry-run is the point of the whole design.** Before any ruleset goes live, execute it
+against the entire historical database and show what would change:
+
+```
+Ruleset v4 (draft) vs v3 (active) — 4,182 vehicles
+
+  decisions changed:   312   (7.5%)
+    eligible → rejected      284      ← mostly rule "mileage"
+    rejected → eligible       11
+    eligible → doll review     17
+
+  sample of 20 changed VINs  [view]
+  ⚠ rule "mileage" alone flips 284 vehicles — confirm this is intended
+```
+
+Someone typing `1500` instead of `150000` should discover it here, not in production. This
+turns rule editing from something only an engineer dares do into something the business can
+own.
+
+**Rulesets are immutable once active.** Editing creates a new draft; activating creates a new
+version. Every assessment stores the ruleset version that produced it, so "why was this
+rejected in March?" always resolves — and the back catalogue can be replayed under v4 without
+touching the API, because Phase 1 involves no model calls at all.
+
+### Validation before dry-run
+
+Schema validation is not enough on its own. Also check:
+
+- every `damage_in` value exists in the **current taxonomy** (config referencing config)
+- every `reason_code` has a Georgian message
+- no rule is unreachable (shadowed by an earlier rule — easy to create with first-match-wins)
+- weights and thresholds are in range; `vision_threshold ≤ review_threshold`
+
+Report these as warnings in the dashboard before the dry-run runs.
+
+### Where AI fits — drafting, never activating
+
+The dashboard can accept a plain-language policy and have Claude draft the JSON:
+
+> *"Reject flood, fire and vandalism. Reject over 150,000 miles, but allow Toyota and Lexus
+> up to 200,000. Anything with no visible damage at a salvage auction goes to doll review."*
+
+Claude emits a ruleset conforming to the schema (structured output, closed predicate
+vocabulary), which then goes through **exactly the same gate as a hand-written one**:
+validate → dry-run → human activates.
+
+This is a good use of the model: it turns a paragraph into correct config, the schema stops
+it inventing predicates, the dry-run proves the effect, and a person signs off. **The model
+can never activate a ruleset** — it only ever produces a draft.
+
+### Storage
+
+A `rulesets` table — `id, version, status, config jsonb, created_by, activated_at, notes` —
+rather than `app_settings`, because versions, status and authorship all need to be
+first-class and queryable. `app_settings` keeps a pointer to the active version.
+
+The taxonomy (§2) gets the same treatment: versioned, editable in the dashboard, referenced
+by version from each assessment.
+
+---
+
 ## 5. Architecture — reuse what exists
 
 Nothing here needs a new service.
@@ -561,7 +706,8 @@ invisible.
 
 | Milestone | Deliverable | Depends on |
 | --- | --- | --- |
-| **M1** | Canonical damage taxonomy + rules engine + reason codes. No AI at all. | Team review of the taxonomy |
+| **M1** | Versioned taxonomy + ruleset schema + interpreter + reason codes. No AI at all. | Team review of the taxonomy |
+| **M1b** | Rules dashboard: edit, validate, **dry-run impact**, activate | M1 |
 | **M2** | LLM normalisation for unknown strings; spend metering; `ai_assessments` table | M1, Claude key in Vault |
 | **M3** | MarkItDown CarFax extraction → structured history events | M2, worker job type |
 | **M4** | Doll signals (SQL) + doll judgment, advisory only, shown in the UI | M3, golden set |
@@ -571,6 +717,7 @@ invisible.
 | **M7** | Pricing table → full repair estimate | M6, your labour rates and parts prices |
 | **M8** | *(optional)* MCP server for ad-hoc team queries over assessments | M4+, assessments worth querying |
 | **M9** | *(optional)* Deterministic retrieved examples in the judgment prompt | enough reviewed assessments to retrieve from |
+| **M10** | *(optional)* Plain-language → ruleset drafting in the dashboard | M1b, a schema that has settled |
 
 The decision report (§4b) is not a milestone of its own — it is built incrementally with
 each phase. At M1 it already renders a real report: verdict, rule path, evidence, coverage.
@@ -619,4 +766,6 @@ before any model is involved.
 | Cost runs away on a bulk sweep | Existing spend cap, extended to Claude; Batch API; hard per-run ceiling |
 | A prompt change silently degrades quality | Versioned prompts + golden set re-run on every change |
 | Decision cannot be justified later | Every assessment stores inputs, versions and output; rules are replayable |
+| A bad rule edit rejects the whole inventory | Dry-run impact report before activation; immutable versioned rulesets; one-click revert to the previous version |
+| The ruleset schema grows into a DSL | Closed predicate vocabulary, flat first-match-wins list; new logic means new tested code, not richer config |
 | Georgian-language output quality | Team review of `reasoning_ka` samples before rollout |
