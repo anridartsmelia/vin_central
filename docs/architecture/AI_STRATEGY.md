@@ -599,6 +599,103 @@ by version from each assessment.
 
 ---
 
+## 4g. Data sources — derived requirements, lazy fetching
+
+A pipeline is a ruleset **plus** the evidence it needs. CarFax costs ~$1 a report and API
+Auctions is billed per call (`UNIT_COST_CENTS = {apiauctions: 1, carfax: 100}` already), so
+*which* data a run fetches is the single biggest cost lever in the system.
+
+### Requirements are derived, not declared
+
+The obvious design is a checklist in the dashboard: *"this pipeline uses CarFax ☑ API
+Auctions ☑ photos ☐"*. Don't do that. Hand-declared requirements drift from the rules that
+actually use them — someone adds a rule needing CarFax, forgets the checkbox, and the rule
+silently never fires.
+
+Instead **each predicate declares its own dependency, in code**:
+
+| Predicate | Needs | Cost |
+| --- | --- | --- |
+| `damage_in`, `odometer_miles_gte`, `make_in` | `copart_lots` / `iaai_lots` | free — already stored |
+| `distinct_auction_years_gte` | same tables, grouped by date | free |
+| `damage_event_count_gte`, `insurer_in_ownership_chain` | CarFax | **$1.00** |
+| `sale_history_count_gte`, `photo_count_gte` | API Auctions | $0.01 |
+| `visual_restoration_score_gte` | photos + vision call | LLM tokens |
+
+The pipeline then **computes the minimal fetch plan from the active ruleset**. Add a rule
+using `insurer_in_ownership_chain`, and CarFax becomes required automatically. Remove it, and
+the system stops paying for CarFax with no further action. The dashboard *displays* the
+derived requirements — it does not ask you to maintain them.
+
+### Fetch lazily, cheapest evidence first
+
+Requirements say *what could be needed*; the pipeline decides *what is actually needed for
+this car*. Evidence is fetched in cost order, and every stage can terminate the run:
+
+```
+Stage 0 — free        stored auction data
+          → run Phase 1 rules
+          → REJECTED (flood, mileage, …)?  STOP.  cost: $0.00     ← most cars end here
+          → ELIGIBLE, no doll signals?     STOP.  cost: $0.00
+
+Stage 1 — $0.01       API Auctions: sale history, photo inventory
+          → doll score still below vision_threshold?  STOP.
+
+Stage 2 — $1.00       CarFax: ownership chain, damage events
+          → decisive either way?                     STOP.
+
+Stage 3 — tokens      vision: restoration check on selected photos
+          → judgment + report
+```
+
+A car rejected for `WATER/FLOOD` costs nothing to evaluate. Only genuinely ambiguous cars
+reach the expensive stages. On your current 4,182 vehicles, the difference between fetching
+CarFax for everything and fetching it only at Stage 2 is roughly **$4,000 versus a few
+hundred dollars**.
+
+Two cost guards on top: `vision_threshold` in the ruleset (§4f) already gates the most
+expensive stage, and the existing `assertWithinCap()` runs before every paid call.
+
+### What the dashboard actually configures
+
+Not requirements — **policy** per source:
+
+```jsonc
+"sources": {
+  "carfax": {
+    "enabled": true,
+    "max_age_days": 180,        // reuse a stored report newer than this; else re-fetch
+    "on_unavailable": "degrade" // "degrade" = proceed, lower confidence, note it in the report
+                                // "block"   = park as needs_data for a human
+  },
+  "apiauctions": { "enabled": true,  "max_age_days": 30, "on_unavailable": "degrade" },
+  "photos":      { "enabled": true,  "max_images": 8, "downscale_px": 1024 },
+  "autohelperbot": { "enabled": false, "note": "office VPN only — off for cluster runs" }
+},
+"budget": {
+  "max_cost_per_vehicle_cents": 150,
+  "stop_on_cap": true
+}
+```
+
+`on_unavailable` is the important one. CarFax fails, AutoHelperBot needs the office VPN,
+photos 404 — the pipeline must have a declared answer rather than crashing or, worse,
+silently concluding from missing evidence. `degrade` proceeds and records the gap in the
+report's **data coverage** section (§4b); `block` parks the assessment as `needs_data` in the
+review queue (§4d).
+
+That closes a loop: a missing source becomes a visible, actionable state rather than a quiet
+downgrade in decision quality.
+
+### Reuse, don't rebuild
+
+Every piece of this already exists in some form: `UNIT_COST_CENTS` and `assertWithinCap()` for
+metering, the gathering job queue for orchestration, `collection_runs` for the audit trail,
+and per-source tables that already record when each record was fetched — which is exactly
+what `max_age_days` needs.
+
+---
+
 ## 5. Architecture — reuse what exists
 
 Nothing here needs a new service.
@@ -708,6 +805,7 @@ invisible.
 | --- | --- | --- |
 | **M1** | Versioned taxonomy + ruleset schema + interpreter + reason codes. No AI at all. | Team review of the taxonomy |
 | **M1b** | Rules dashboard: edit, validate, **dry-run impact**, activate | M1 |
+| **M1c** | Source policy config + derived requirements + staged lazy fetching | M1b, spend metering |
 | **M2** | LLM normalisation for unknown strings; spend metering; `ai_assessments` table | M1, Claude key in Vault |
 | **M3** | MarkItDown CarFax extraction → structured history events | M2, worker job type |
 | **M4** | Doll signals (SQL) + doll judgment, advisory only, shown in the UI | M3, golden set |
@@ -764,6 +862,8 @@ before any model is involved.
 | Model invents a repair price | Model never emits currency; pricing is a database join |
 | Vision confidently misreads a photo | Confidence scores + human review + explicit "insufficient photo coverage" output |
 | Cost runs away on a bulk sweep | Existing spend cap, extended to Claude; Batch API; hard per-run ceiling |
+| Paying for CarFax on cars rejected for free | Staged lazy fetching — Stage 0 terminates most runs at $0 |
+| A source silently unavailable degrades decisions unnoticed | Explicit `on_unavailable` policy; gaps recorded in the report's data-coverage section |
 | A prompt change silently degrades quality | Versioned prompts + golden set re-run on every change |
 | Decision cannot be justified later | Every assessment stores inputs, versions and output; rules are replayable |
 | A bad rule edit rejects the whole inventory | Dry-run impact report before activation; immutable versioned rulesets; one-click revert to the previous version |
