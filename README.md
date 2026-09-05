@@ -26,7 +26,8 @@ deploy/
 
 docs/
   architecture/  system architecture, platform guide (API + data model),
-                 data dictionary, integration notes
+                 data dictionary, integration notes,
+                 AI_ARCHITECTURE.md — the AI decision engine
   planning/      roadmaps, MVP plan, Jira import
   prompts/       LLM prompt scratch files used to generate the docs
   assets/        presentations & whiteboards (large binaries, not committed)
