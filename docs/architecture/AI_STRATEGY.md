@@ -210,6 +210,123 @@ confidence band plus a note on what the photos could not show.
 
 ---
 
+## 4b. The decision report
+
+Every evaluation produces a report, whatever the outcome — `REJECTED`, `ELIGIBLE`, or
+`ELIGIBLE — DOLL RISK`. This is the artefact the team reads, the customer may see, and the
+one that has to hold up months later if a guarantee is disputed.
+
+### The rule that makes it trustworthy
+
+**Facts come from the database. Only the narrative comes from the model.**
+
+Every number, code, date and count in the report is rendered from stored structured data.
+The model writes one thing: the Georgian prose that explains the decision in human terms.
+It is never asked to restate a mileage figure or a damage code, because a model that
+restates facts eventually restates one wrong — and a report that says 140,000 miles when the
+record says 160,000 destroys trust in the whole system.
+
+### Structure
+
+```
+┌─ VERDICT ──────────────────────────────────────────────┐
+│  არ გაიცემა გარანტია  ·  REJECTED                      │
+│  reason: FLOOD_DAMAGE                    confidence: — │   ← rules: no confidence needed
+└────────────────────────────────────────────────────────┘
+
+1  Vehicle          VIN, year/make/model, odometer, canonical damage, sources held
+2  Decision path    every rule evaluated, which fired, which did not      (deterministic)
+3  Evidence         signal-by-signal table with values and provenance     (deterministic)
+4  Doll signals     the five criteria, each pass/fail with its data       (only if reached)
+5  Visual findings  per-photo findings, confidence, thumbnails            (only if vision ran)
+6  Data coverage    what we had, what was missing, what that limits       ← builds trust
+7  Reasoning (ქართულად)   narrative explanation                            ← the only LLM prose
+8  Audit            model ID, prompt version, taxonomy version, cost, timestamp, overrides
+```
+
+Section 6 matters more than it looks. "No CarFax report available; assessment based on
+auction data only" is the difference between a defensible conclusion and a confident guess.
+The report should always state what it could not see.
+
+### Shape by outcome
+
+- **REJECTED** — short and absolute. Which rule fired, on what value, from which source.
+  No confidence score: a rules verdict is not probabilistic. One line of Georgian prose.
+- **ELIGIBLE** — the evidence that cleared it, plus explicit "no doll signals found", so a
+  clean pass is visibly a *checked* pass rather than an absence of checking.
+- **ELIGIBLE — DOLL RISK** — the long one. Every triggered signal with its underlying data,
+  visual findings with the photos that support them, a confidence band, and a clear
+  recommended action for the human reviewer. This report exists to help a person decide, not
+  to decide for them.
+
+### Storage and rendering
+
+Stored as **structured JSON** in `ai_assessments`, rendered on demand to HTML in the app and
+to PDF for records. Never store the rendered output as the source of truth — that way a
+template improvement re-renders the entire back catalogue with no API calls, and a rules
+change can be replayed to show what v3 said versus v4.
+
+Existing pieces this reuses: the `StorageService` abstraction already handles PDFs (Drive or
+local), and the VehicleDrawer is the natural place to surface the report in the UI.
+
+---
+
+## 4c. Integration: MCP or direct API?
+
+**Direct SDK integration for the decision pipeline. MCP is the wrong tool for this job —
+though there is one place it would genuinely fit, later.**
+
+### Why direct
+
+MCP exists so an LLM *client* can discover and call tools it did not know about at build
+time. It is built for open-ended, agentic, interactive work.
+
+Your pipeline is the opposite of that. The steps are fixed and known in advance:
+
+```
+fetch data → normalise damage → run rules → (maybe) extract CarFax
+           → (maybe) vision → judge → render report
+```
+
+Nothing is discovered at runtime. There is no exploration. Each step is a single API call
+with a known input and a schema-constrained output. Wrapping that in a protocol layer means
+running an MCP server, maintaining a transport, and paying tokens for the model to
+*discover* tools you already know it needs — to reach the same call you could have made
+directly.
+
+It also costs you the two properties that matter most here: **determinism** (you control
+exactly which call happens when, not the model) and **auditability** (a fixed pipeline
+produces a fixed, replayable trace).
+
+So: the official Anthropic SDK, one call per step, structured outputs, in `src/ai/`.
+
+### Where tool use *does* fit
+
+Distinct from MCP, and worth using in one place: if the Phase 2 judgment step should be able
+to pull extra evidence conditionally — "history looks ambiguous, fetch the CarFax detail" —
+that is **Claude API tool use**, with tools you define in your own code. The SDK's tool
+runner drives the loop. Still direct integration, no MCP, no server.
+
+I would not start there. Build the fixed pipeline first; add conditional tool use only if
+you find the judgment step genuinely needs evidence it was not handed.
+
+### Where MCP *would* earn its place
+
+A different product, and a good one later: an **internal analyst assistant**. Expose the VIN
+platform as MCP tools — `search_vehicles`, `get_assessment`, `explain_decision`,
+`list_dolls` — and the team can ask questions in Claude Desktop or Claude Code:
+
+> "Which cars did we flag as dolls last month, and how many did we end up buying anyway?"
+
+That is genuinely open-ended, genuinely interactive, and genuinely benefits from tool
+discovery. It is also completely separate from the decision pipeline and should not be
+confused with it: **the pipeline decides; MCP would let humans interrogate the decisions.**
+
+Sensible sequencing: pipeline first (M1–M7), MCP server only once there are assessments
+worth querying.
+
+---
+
 ## 5. Architecture — reuse what exists
 
 Nothing here needs a new service.
@@ -324,6 +441,12 @@ invisible.
 | **M5** | Vision: restoration check feeding Phase 2 | M4, image pipeline |
 | **M6** | Phase 3 damage assessment → parts list | M5, parts taxonomy |
 | **M7** | Pricing table → full repair estimate | M6, your labour rates and parts prices |
+| **M8** | *(optional)* MCP server for ad-hoc team queries over assessments | M4+, assessments worth querying |
+
+The decision report (§4b) is not a milestone of its own — it is built incrementally with
+each phase. At M1 it already renders a real report: verdict, rule path, evidence, coverage.
+Each later phase adds a section. Build it from the start, because a rules engine whose
+output nobody can read will not get adopted.
 
 **M1 alone delivers most of the business value of Phase 1** and involves no AI, no API key
 and no cost. I would ship it first and let it run in shadow mode against real decisions
