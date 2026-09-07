@@ -19,6 +19,7 @@ import sys
 import traceback
 from pathlib import Path
 
+import anthropic
 import psycopg
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -37,6 +38,31 @@ DIM, BOLD, GREEN, RED, YELLOW, RESET = (
 
 def step(n: int, total: int, msg: str) -> None:
     print(f"{DIM}[{n}/{total}]{RESET} {msg}", flush=True)
+
+
+def explain_api_error(e: Exception) -> str:
+    """Most-specific first — a single broad handler would lose the distinction
+    between 'fix your key' and 'wait and retry'."""
+    if isinstance(e, anthropic.AuthenticationError):
+        return ("API key rejected. Check ANTHROPIC_API_KEY in .env — it should "
+                "start with 'sk-ant-' and have no surrounding quotes.")
+    if isinstance(e, anthropic.PermissionDeniedError):
+        return "The key is valid but lacks access to this model."
+    if isinstance(e, anthropic.NotFoundError):
+        return (f"Model '{Settings.from_env().model}' not found. Check "
+                "VINLAB_MODEL in .env.")
+    if isinstance(e, anthropic.RateLimitError):
+        retry = e.response.headers.get("retry-after", "60") if e.response else "60"
+        return f"Rate limited. Retry in about {retry}s, or lower VINLAB_MAX_IMAGES."
+    if isinstance(e, anthropic.BadRequestError):
+        return f"Request rejected: {e.message}"
+    if isinstance(e, anthropic.APIConnectionError):
+        return "Could not reach the API — check your network."
+    if isinstance(e, anthropic.APIStatusError):
+        if e.status_code >= 500:
+            return f"Anthropic server error ({e.status_code}). Retry shortly."
+        return f"API error {e.status_code}: {e.message}"
+    return f"{type(e).__name__}: {e}"
 
 
 def list_vins(cfg: Settings, limit: int = 15) -> None:
@@ -87,7 +113,11 @@ def run_vin(vin: str, cfg: Settings, *, profile_only: bool = False) -> int:
     claude = ClaudeClient(cfg)
 
     step(3, total, f"guarantee assessment ({cfg.model}, effort={cfg.effort})…")
-    g = assess_guarantee(claude, p)
+    try:
+        g = assess_guarantee(claude, p)
+    except anthropic.APIError as e:
+        print(f"      {RED}{explain_api_error(e)}{RESET}")
+        return 1
     colour = {"REJECTED": RED, "ELIGIBLE": GREEN}.get(g.verdict.value, YELLOW)
     print(f"      {colour}{BOLD}{g.verdict.value}{RESET}"
           f"  {', '.join(g.reason_codes) or '—'}")
@@ -103,17 +133,25 @@ def run_vin(vin: str, cfg: Settings, *, profile_only: bool = False) -> int:
 
     if photos:
         step(5, total, "damage analysis (effort=max)…")
-        d = assess_damage(claude, p, photos)
-        print(f"      {len(d.findings)} finding(s), "
-              f"{len(d.restoration_signs)} restoration sign(s), "
-              f"hidden-damage risk {d.hidden_damage_risk.value}")
-        (out / "damage.md").write_text(damage_md(p, d, photos, notes, cfg.model))
+        try:
+            d = assess_damage(claude, p, photos)
+        except anthropic.APIError as e:
+            # The guarantee report already succeeded — keep it rather than
+            # failing the whole run.
+            print(f"      {RED}{explain_api_error(e)}{RESET}")
+            print(f"      {DIM}guarantee.md was still written{RESET}")
+            d = None
+        if d is not None:
+            print(f"      {len(d.findings)} finding(s), "
+                  f"{len(d.restoration_signs)} restoration sign(s), "
+                  f"hidden-damage risk {d.hidden_damage_risk.value}")
+            (out / "damage.md").write_text(damage_md(p, d, photos, notes, cfg.model))
     else:
         step(5, total, f"{YELLOW}damage analysis skipped — no usable photos{RESET}")
 
     (out / "usage.md").write_text(usage_md(claude.usage))
     print(f"\n  {GREEN}✓{RESET} {out}/guarantee.md")
-    if photos:
+    if photos and (out / "damage.md").exists():
         print(f"  {GREEN}✓{RESET} {out}/damage.md")
     print(f"  {DIM}{claude.usage.calls} call(s) · "
           f"{claude.usage.input_tokens:,} in / {claude.usage.output_tokens:,} out · "
@@ -136,9 +174,18 @@ def main() -> int:
         list_vins(cfg)
         return 0
     if not opts.profile_only and not cfg.has_api_key():
-        print(f"{YELLOW}note:{RESET} ANTHROPIC_API_KEY is not set. The SDK will also "
-              f"accept an `ant auth login` profile; if neither exists the first "
-              f"call fails.\n")
+        env = Path(__file__).resolve().parent / ".env"
+        print(f"{YELLOW}ANTHROPIC_API_KEY is not set.{RESET}\n")
+        if env.exists():
+            print(f"  Add it to {env}:")
+            print(f"    {DIM}ANTHROPIC_API_KEY=sk-ant-...{RESET}")
+        else:
+            print("  Create the env file and add your key:")
+            print(f"    {DIM}cp .env.example .env{RESET}")
+        print(f"\n  Or for a single run:  {DIM}ANTHROPIC_API_KEY=sk-ant-... ./run.sh{RESET}")
+        print(f"  To inspect data with no API calls: "
+              f"{DIM}./run.sh --profile-only <VIN>{RESET}\n")
+        return 2
     if opts.vin:
         return run_vin(opts.vin.strip().upper(), cfg, profile_only=opts.profile_only)
 

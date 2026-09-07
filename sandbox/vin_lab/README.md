@@ -15,11 +15,13 @@ cd sandbox/vin_lab
 python3.12 -m venv .venv           # the SDK needs Python >= 3.10
 .venv/bin/pip install -U pip
 .venv/bin/pip install -r requirements.txt
-export ANTHROPIC_API_KEY=sk-ant-...
+cp .env.example .env               # then fill in ANTHROPIC_API_KEY
 ```
 
-`DATABASE_URL` defaults to the local dev database, so with Postgres running
-there is nothing else to configure.
+`.env` is gitignored and every other value already has a working default, so
+the API key is the only thing you need to supply. Real environment variables
+override the file, so `ANTHROPIC_API_KEY=sk-ant-... ./run.sh` works for a
+one-off run too.
 
 ## Use
 

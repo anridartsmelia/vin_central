@@ -1,7 +1,9 @@
 """Sandbox configuration, entirely from the environment.
 
+A `.env` next to run.sh is loaded first; real environment variables always win,
+so `ANTHROPIC_API_KEY=... ./run.sh` overrides the file for a single run.
+
 ANTHROPIC_API_KEY is read by the SDK itself — we never pass it around or log it.
-DATABASE_URL defaults to the local dev database.
 """
 from __future__ import annotations
 
@@ -9,7 +11,12 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 ROOT = Path(__file__).resolve().parent.parent
+
+# override=False: an exported variable beats the file.
+load_dotenv(ROOT / ".env", override=False)
 
 # Only Phase 1 rejects. Everything else routes to review.
 MODEL = os.getenv("VINLAB_MODEL", "claude-opus-5")
