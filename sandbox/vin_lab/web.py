@@ -11,11 +11,13 @@ graduates into the real backend + frontend afterwards.
 from __future__ import annotations
 
 import json
+import mimetypes
 import sys
 import threading
 import traceback
 import uuid
 from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -29,6 +31,8 @@ from vinlab.media import carfax_markdown, fetch_photos  # noqa: E402
 from vinlab.profile import gather               # noqa: E402
 from vinlab.render import damage_md, guarantee_md, usage_md  # noqa: E402
 from vinlab.reports import assess_damage, assess_guarantee   # noqa: E402
+from vinlab import pdf as pdfgen                             # noqa: E402
+from vinlab import store                                     # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 PORT = 8800
@@ -46,6 +50,7 @@ class Job:
     damage: dict | None = None
     photos: list[str] = field(default_factory=list)
     usage: dict | None = None
+    run_id: str = ""
     error: str = ""
 
     def step(self, label: str, detail: str = "", state: str = "done") -> None:
@@ -74,8 +79,7 @@ def run_job(job: Job, cfg: Settings) -> None:
         job.steps[-1] = {"label": "Guarantee assessment",
                          "detail": g.verdict.value, "state": "done"}
         job.guarantee = g.model_dump(mode="json")
-        out = cfg.out_dir / job.vin
-        out.mkdir(parents=True, exist_ok=True)
+        out, job.run_id = store.new_run_dir(cfg.out_dir, job.vin)
         (out / "guarantee.md").write_text(guarantee_md(p, g, cfg.model))
 
         job.step("Photos", f"downloading up to {cfg.max_images}", "running")
@@ -109,6 +113,15 @@ def run_job(job: Job, cfg: Settings) -> None:
                      "cache_read": claude.usage.cache_read,
                      "usd": claude.usage.usd,
                      "per_call": claude.usage.per_call}
+        # The JSON is the source of truth — markdown and PDF render from it,
+        # so history survives a template change with no further API calls.
+        store.save(out, {
+            "vin": job.vin, "run_id": job.run_id,
+            "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "vehicle": job.vehicle, "coverage": job.coverage, "model": cfg.model,
+            "guarantee": job.guarantee, "damage": job.damage,
+            "photos": job.photos, "usage": job.usage,
+        })
         job.state = "done"
     except Exception as e:  # noqa: BLE001 — surface it in the UI, don't kill the server
         job.state = "error"
@@ -166,8 +179,52 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"model": self.cfg.model, "effort": self.cfg.effort,
                         "max_images": self.cfg.max_images,
                         "has_key": self.cfg.has_api_key()})
+        elif self.path.startswith("/api/history"):
+            # /api/history            every stored run
+            # /api/history/<VIN>      one vehicle's runs
+            tail = self.path[len("/api/history"):].strip("/")
+            runs = store.history(self.cfg.out_dir, tail.upper() or None)
+            self._json({"runs": [r.to_json() for r in runs]})
+        elif self.path.startswith("/api/run/"):
+            # /api/run/<VIN>/<run_id> — replay a stored assessment
+            parts = self.path.split("/")
+            if len(parts) != 5:
+                self._json({"error": "bad path"}, 400)
+                return
+            d = store.find_run(self.cfg.out_dir, parts[3].upper(), parts[4])
+            rec = store.load(d) if d else None
+            self._json(rec or {"error": "no such run"}, 200 if rec else 404)
+        elif self.path.startswith("/api/pdf/"):
+            self._pdf(self.path.split("/"))
         else:
             self._json({"error": "not found"}, 404)
+
+    def _pdf(self, parts: list[str]) -> None:
+        """/api/pdf/<VIN>/<run_id> — render on demand, then cache the file."""
+        if len(parts) != 5:
+            self._json({"error": "bad path"}, 400)
+            return
+        vin, run_id = parts[3].upper(), parts[4]
+        d = store.find_run(self.cfg.out_dir, vin, run_id)
+        rec = store.load(d) if d else None
+        if not rec:
+            self._json({"error": "no such run"}, 404)
+            return
+        dest = d / "report.pdf"
+        if not dest.exists():
+            try:
+                pdfgen.render(rec, dest, rec.get("photos") or [])
+            except Exception as e:  # noqa: BLE001
+                self._json({"error": f"PDF render failed: {e}"}, 500)
+                return
+        body = dest.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/pdf")
+        self.send_header("Content-Disposition",
+                         f'attachment; filename="vin-lab_{vin}_{run_id}.pdf"')
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def do_POST(self) -> None:
         if self.path != "/api/run":

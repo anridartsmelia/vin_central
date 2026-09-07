@@ -35,6 +35,10 @@ Type a VIN or click one of the pre-filled buttons. Progress streams as each
 stage completes; the finished page shows the verdict, all five doll criteria,
 the damage findings table, the photos that were analysed, and the run cost.
 
+Every analysis is kept. **Previous analyses** lists them newest-first — click one
+to replay it instantly with no API calls, and **Download PDF** exports a
+print-ready A4 report.
+
 ### CLI
 
 ```bash
@@ -42,6 +46,8 @@ the damage findings table, the photos that were analysed, and the run cost.
 ./run.sh 1GKS1FKT7NR214765           # one-shot
 ./run.sh --list                      # VINs in the DB with the richest data
 ./run.sh --profile-only VIN          # gather + print the profile, zero API calls
+./run.sh --pdf VIN                   # also export a PDF
+./run.sh --history                   # list stored analyses
 ```
 
 Interactive session:
@@ -66,7 +72,21 @@ vin> 1GKS1FKT7NR214765
   ✓ out/1GKS1FKT7NR214765/damage.md
 ```
 
-Reports land in `out/<VIN>/` — `guarantee.md`, `damage.md`, `usage.md`.
+Each run gets its own timestamped directory and is never modified — re-running a
+VIN creates a new record, so "what did we decide, and when?" always has an
+answer:
+
+```
+out/<VIN>/<YYYYmmdd-HHMMSS>/
+  assessment.json   the structured record — the source of truth
+  guarantee.md      report 1
+  damage.md         report 2
+  usage.md          tokens and cost
+  report.pdf        rendered on demand
+```
+
+`assessment.json` is what history and PDF export read, so a template change
+re-renders every past run with no further API calls.
 
 ## The two reports
 

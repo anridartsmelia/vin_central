@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from datetime import datetime, timezone
 import traceback
 from pathlib import Path
 
@@ -30,6 +31,8 @@ from vinlab.media import carfax_markdown, fetch_photos  # noqa: E402
 from vinlab.profile import gather, profile_json  # noqa: E402
 from vinlab.render import damage_md, guarantee_md, usage_md  # noqa: E402
 from vinlab.reports import assess_damage, assess_guarantee   # noqa: E402
+from vinlab import pdf as pdfgen                             # noqa: E402
+from vinlab import store                                     # noqa: E402
 
 DIM, BOLD, GREEN, RED, YELLOW, RESET = (
     "\033[2m", "\033[1m", "\033[32m", "\033[31m", "\033[33m", "\033[0m"
@@ -84,7 +87,8 @@ def list_vins(cfg: Settings, limit: int = 15) -> None:
     print()
 
 
-def run_vin(vin: str, cfg: Settings, *, profile_only: bool = False) -> int:
+def run_vin(vin: str, cfg: Settings, *, profile_only: bool = False,
+            opts_pdf: bool = False) -> int:
     total = 2 if profile_only else 5
     print(f"\n{BOLD}── {vin}{RESET}")
 
@@ -108,8 +112,7 @@ def run_vin(vin: str, cfg: Settings, *, profile_only: bool = False) -> int:
         print(f"\n{profile_json(p)}\n")
         return 0
 
-    out = cfg.out_dir / vin
-    out.mkdir(parents=True, exist_ok=True)
+    out, run_id = store.new_run_dir(cfg.out_dir, vin)
     claude = ClaudeClient(cfg)
 
     step(3, total, f"guarantee assessment ({cfg.model}, effort={cfg.effort})…")
@@ -147,9 +150,25 @@ def run_vin(vin: str, cfg: Settings, *, profile_only: bool = False) -> int:
                   f"hidden-damage risk {d.hidden_damage_risk.value}")
             (out / "damage.md").write_text(damage_md(p, d, photos, notes, cfg.model))
     else:
+        d = None
         step(5, total, f"{YELLOW}damage analysis skipped — no usable photos{RESET}")
 
     (out / "usage.md").write_text(usage_md(claude.usage))
+    record = {
+        "vin": vin, "run_id": run_id,
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "vehicle": p.name, "coverage": p.coverage(), "model": cfg.model,
+        "guarantee": g.model_dump(mode="json"),
+        "damage": d.model_dump(mode="json") if d is not None else None,
+        "photos": [f"data:{x.media_type};base64,{x.b64}" for x in photos],
+        "usage": {"calls": claude.usage.calls, "input": claude.usage.input_tokens,
+                  "output": claude.usage.output_tokens, "usd": claude.usage.usd,
+                  "per_call": claude.usage.per_call},
+    }
+    store.save(out, record)
+    if opts_pdf:
+        pdfgen.render(record, out / "report.pdf", record["photos"])
+        print(f"  {GREEN}✓{RESET} {out}/report.pdf")
     print(f"\n  {GREEN}✓{RESET} {out}/guarantee.md")
     if photos and (out / "damage.md").exists():
         print(f"  {GREEN}✓{RESET} {out}/damage.md")
@@ -166,6 +185,8 @@ def main() -> int:
     ap.add_argument("--profile-only", action="store_true",
                     help="gather and print the profile; make no API calls")
     ap.add_argument("--list", action="store_true", help="list VINs with rich data")
+    ap.add_argument("--pdf", action="store_true", help="also export a PDF report")
+    ap.add_argument("--history", action="store_true", help="list stored analyses")
     opts = ap.parse_args()
 
     cfg = Settings.from_env()
@@ -186,8 +207,20 @@ def main() -> int:
         print(f"  To inspect data with no API calls: "
               f"{DIM}./run.sh --profile-only <VIN>{RESET}\n")
         return 2
+    if opts.history:
+        runs = store.history(cfg.out_dir)
+        if not runs:
+            print("no stored analyses yet")
+            return 0
+        print(f"\n{BOLD}Previous analyses{RESET}\n")
+        for r in runs:
+            print(f"  {r.created_at[:16].replace('T',' ')}  {r.vin:<20} "
+                  f"{(r.verdict or '—'):<20} {r.findings:>2} finding(s)  ${r.usd:.4f}")
+        print()
+        return 0
     if opts.vin:
-        return run_vin(opts.vin.strip().upper(), cfg, profile_only=opts.profile_only)
+        return run_vin(opts.vin.strip().upper(), cfg,
+                       profile_only=opts.profile_only, opts_pdf=opts.pdf)
 
     print(f"{BOLD}vin-lab{RESET} — enter a VIN, or 'list', or 'quit'")
     while True:
@@ -204,7 +237,8 @@ def main() -> int:
             list_vins(cfg)
             continue
         try:
-            run_vin(raw.upper(), cfg, profile_only=opts.profile_only)
+            run_vin(raw.upper(), cfg, profile_only=opts.profile_only,
+                    opts_pdf=opts.pdf)
         except Exception as e:  # noqa: BLE001 — a sandbox must survive one bad VIN
             print(f"{RED}failed: {type(e).__name__}: {e}{RESET}")
             if "--debug" in sys.argv:

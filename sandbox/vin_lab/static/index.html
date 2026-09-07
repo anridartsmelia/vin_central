@@ -92,6 +92,32 @@
     padding:12px 14px;border-radius:8px;margin:14px 0}
   .cost{font-family:var(--mono);font-size:11.5px;color:var(--faint);
     text-align:right;margin-top:18px}
+  .hist{margin:22px 0}
+  .hist h2{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--faint);
+    text-transform:uppercase;font-weight:500;margin-bottom:8px}
+  .hrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+    background:transparent;border:0;border-bottom:1px solid var(--line);
+    padding:10px 4px;cursor:pointer;color:inherit;font:inherit}
+  .hrow:hover{background:rgba(255,114,51,.06)}
+  .hrow:last-child{border-bottom:0}
+  .hbar{width:3px;align-self:stretch;border-radius:2px;flex:none;background:var(--line2)}
+  .hbar.REJECTED{background:var(--bad)} .hbar.ELIGIBLE{background:var(--good)}
+  .hbar.ELIGIBLE_DOLL_RISK{background:var(--warn)}
+  .hmain{flex:1;min-width:0}
+  .hveh{font-weight:600;font-size:13.5px}
+  .hmeta{font-family:var(--mono);font-size:11px;color:var(--faint);margin-top:2px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hv{font-family:var(--mono);font-size:9.5px;letter-spacing:.05em;padding:3px 8px;
+    border-radius:4px;white-space:nowrap}
+  .hv.REJECTED{background:var(--bad-wash);color:var(--bad)}
+  .hv.ELIGIBLE{background:var(--good-wash);color:var(--good)}
+  .hv.ELIGIBLE_DOLL_RISK{background:var(--warn-wash);color:var(--warn)}
+  .actions{display:flex;gap:8px;align-items:center;margin:16px 0 4px}
+  .ghost{background:transparent;color:var(--soft);border:1px solid var(--line2);
+    border-radius:6px;padding:8px 14px;font-size:13px;font-weight:500}
+  .ghost:hover{border-color:var(--brand);color:var(--brand)}
+  .replay{background:var(--live-wash);border:1px solid var(--live);color:var(--live);
+    border-radius:6px;padding:8px 12px;font-size:12px;margin:14px 0}
   .lb{position:fixed;inset:0;background:rgba(8,10,15,.94);display:grid;place-items:center;
     z-index:50;cursor:zoom-out}
   .lb img{max-width:94vw;max-height:92vh;border-radius:6px}
@@ -117,6 +143,7 @@
   </div>
 
   <div id="out"></div>
+  <div class="hist" id="hist"></div>
 </div>
 
 <script>
@@ -130,6 +157,34 @@ fetch('/api/config').then(r => r.json()).then(c => {
   if (!c.has_key) $('#out').innerHTML =
     `<div class="err">ANTHROPIC_API_KEY is not set in <span class="mono">.env</span>.</div>`;
 });
+
+async function loadHistory() {
+  const d = await (await fetch('/api/history')).json();
+  const runs = d.runs || [];
+  if (!runs.length) { $('#hist').innerHTML = ''; return; }
+  $('#hist').innerHTML = `<h2>Previous analyses · ${runs.length}</h2>` + runs.map(r => `
+    <button class="hrow" data-vin="${r.vin}" data-run="${r.run_id}">
+      <span class="hbar ${r.verdict||''}"></span>
+      <span class="hmain">
+        <span class="hveh">${esc(r.vehicle || r.vin)}</span>
+        <span class="hmeta">${esc(r.vin)} · ${esc((r.created_at||'').replace('T',' ').slice(0,16))} UTC
+          · ${r.findings} finding(s) · $${(r.usd||0).toFixed(4)}</span>
+      </span>
+      <span class="hv ${r.verdict||''}">${esc((r.verdict||'—').replace(/_/g,' '))}</span>
+    </button>`).join('');
+  document.querySelectorAll('.hrow').forEach(b => b.onclick = () => replay(b.dataset.vin, b.dataset.run));
+}
+
+async function replay(vin, runId) {
+  const rec = await (await fetch(`/api/run/${vin}/${runId}`)).json();
+  if (rec.error) { $('#out').innerHTML = `<div class="err">${esc(rec.error)}</div>`; return; }
+  render({vin: rec.vin, vehicle: rec.vehicle, coverage: rec.coverage,
+          guarantee: rec.guarantee, damage: rec.damage, photos: rec.photos,
+          usage: rec.usage, run_id: rec.run_id, steps: [], state: 'done'}, true);
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+
+loadHistory();
 
 fetch('/api/vins').then(r => r.json()).then(d => {
   $('#picks').innerHTML = (d.vins || []).slice(0, 8).map(v =>
@@ -164,11 +219,12 @@ async function run() {
 async function poll(id) {
   const j = await (await fetch('/api/job/' + id)).json();
   render(j);
-  if (j.state !== 'running') { clearInterval(timer); $('#go').disabled = false; }
+  if (j.state !== 'running') { clearInterval(timer); $('#go').disabled = false; loadHistory(); }
 }
 
-function render(j) {
+function render(j, isReplay) {
   let h = '';
+  if (isReplay) h += `<div class="replay">Showing a stored analysis — no new API calls were made.</div>`;
   if (j.vehicle) h += `<h2 style="font-size:20px;margin:18px 0 2px">${esc(j.vehicle)}</h2>
     <div class="mono muted" style="margin-bottom:10px">${esc(j.vin)}</div>`;
 
@@ -245,6 +301,10 @@ function render(j) {
         `<figure><img src="${src}" data-full="${src}"><figcaption>#${i}</figcaption></figure>`).join('')}</div>
       <p class="muted" style="margin-top:12px">${esc(d.assessment_note)}</p></section>`;
   }
+
+  if (j.run_id && j.state === 'done') h += `<div class="actions">
+    <a href="/api/pdf/${j.vin}/${j.run_id}" target="_blank"><button class="ghost">Download PDF</button></a>
+    <span class="muted mono" style="font-size:11px">run ${esc(j.run_id)}</span></div>`;
 
   if (j.usage) h += `<div class="cost">${j.usage.calls} call(s) ·
     ${j.usage.input.toLocaleString()} in / ${j.usage.output.toLocaleString()} out ·
