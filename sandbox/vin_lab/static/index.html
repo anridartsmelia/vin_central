@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vin-lab</title>
+<style>
+  /* Mirrors the Lot Marker system in apps/frontend so this previews how the
+     real screens will feel, without depending on that build. */
+  :root {
+    --bg:#131417; --card:#1b1d21; --ink:#e8eaed; --soft:#a4a9b3; --faint:#707681;
+    --line:#292c32; --line2:#3a3f48;
+    --brand:#ff7233; --brand-wash:#2f1c0f;
+    --good:#41bd75; --good-wash:#13291c;
+    --warn:#d0a337; --warn-wash:#2a2310;
+    --bad:#ef6570;  --bad-wash:#2e161a;
+    --live:#4cb9db; --live-wash:#12272e;
+    --mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14.5px/1.55 -apple-system,
+    BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-variant-numeric:tabular-nums}
+  h1,h2{font-family:'Arial Narrow',sans-serif;text-transform:uppercase;
+    letter-spacing:.03em;font-weight:700;margin:0}
+  .wrap{max-width:1080px;margin:0 auto;padding:24px 20px 80px}
+  header{display:flex;align-items:baseline;gap:14px;margin-bottom:6px}
+  h1{font-size:26px}
+  .cfg{font-family:var(--mono);font-size:11px;color:var(--faint)}
+
+  .searchcard{background:var(--card);border:1px solid var(--line2);border-radius:14px;
+    padding:10px;margin:18px 0;transition:border-color .12s}
+  .searchcard:focus-within{border-color:var(--brand)}
+  .row{display:flex;gap:10px;align-items:center;padding:4px 4px 4px 14px}
+  input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--ink);
+    font-family:var(--mono);font-size:19px;letter-spacing:.1em;padding:8px 0;
+    text-transform:uppercase}
+  input::placeholder{font-family:inherit;letter-spacing:0;text-transform:none;color:var(--faint)}
+  button{background:var(--brand);color:#1c0d05;border:0;border-radius:6px;padding:12px 22px;
+    font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .picks{display:flex;gap:6px;flex-wrap:wrap;padding:6px 14px 8px}
+  .pick{background:transparent;color:var(--soft);border:1px solid var(--line2);
+    border-radius:999px;padding:4px 11px;font-size:12px;font-weight:500}
+  .pick:hover{border-color:var(--faint);color:var(--ink)}
+  .pick b{font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-left:6px}
+
+  .steps{margin:16px 0}
+  .step{display:flex;gap:10px;align-items:baseline;padding:5px 0;font-size:13px}
+  .dot{width:8px;height:8px;border-radius:2px;background:var(--line2);flex:none;
+    position:relative;top:5px}
+  .step.done .dot{background:var(--good)}
+  .step.running .dot{background:var(--live);animation:pulse 1s infinite}
+  .step.skipped .dot{background:var(--faint)}
+  @keyframes pulse{50%{opacity:.3}}
+  .step .lbl{min-width:180px}
+  .step .det{color:var(--faint);font-size:12px}
+
+  .verdict{border-radius:12px;padding:16px 18px;margin:18px 0;border:1px solid}
+  .v-REJECTED{background:var(--bad-wash);border-color:var(--bad)}
+  .v-ELIGIBLE{background:var(--good-wash);border-color:var(--good)}
+  .v-ELIGIBLE_DOLL_RISK{background:var(--warn-wash);border-color:var(--warn)}
+  .verdict h2{font-size:22px}
+  .verdict .ka{color:var(--soft);margin-top:2px}
+  .codes{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .code{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.05em;
+    background:rgba(255,255,255,.07);padding:3px 8px;border-radius:4px}
+
+  section{background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:16px 18px;margin:14px 0}
+  section h2{font-size:13px;color:var(--faint);letter-spacing:.12em;
+    font-family:var(--mono);font-weight:500;margin-bottom:12px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;
+    color:var(--faint);text-transform:uppercase;font-weight:500;padding:6px 10px 6px 0;
+    border-bottom:1px solid var(--line2)}
+  td{padding:8px 10px 8px 0;border-top:1px solid var(--line);vertical-align:top}
+  td.mono,.mono{font-family:var(--mono);font-size:12px}
+  .flag{color:var(--warn);font-weight:700}
+  .muted{color:var(--faint)}
+  .sev-severe{color:var(--bad)} .sev-moderate{color:var(--warn)} .sev-minor{color:var(--soft)}
+  .op{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;padding:2px 7px;
+    border-radius:4px;background:var(--brand-wash);color:var(--brand)}
+  ul{margin:6px 0;padding-left:20px} li{margin:3px 0}
+  p{margin:0 0 12px}
+  .ka-block{border-left:2px solid var(--brand);padding-left:14px;margin-top:14px}
+  .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+  .shots img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;
+    border:1px solid var(--line2);cursor:zoom-in}
+  .shots figure{margin:0} .shots figcaption{font-family:var(--mono);font-size:9.5px;
+    color:var(--faint);margin-top:3px}
+  .err{background:var(--bad-wash);border:1px solid var(--bad);color:var(--bad);
+    padding:12px 14px;border-radius:8px;margin:14px 0}
+  .cost{font-family:var(--mono);font-size:11.5px;color:var(--faint);
+    text-align:right;margin-top:18px}
+  .lb{position:fixed;inset:0;background:rgba(8,10,15,.94);display:grid;place-items:center;
+    z-index:50;cursor:zoom-out}
+  .lb img{max-width:94vw;max-height:92vh;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>vin-lab</h1>
+    <span class="cfg" id="cfg"></span>
+  </header>
+  <div class="muted" style="font-size:13px">
+    Guarantee eligibility and photo damage analysis. Sandbox — nothing is written
+    back to the platform database.
+  </div>
+
+  <div class="searchcard">
+    <div class="row">
+      <input id="vin" placeholder="Enter a VIN" maxlength="17" spellcheck="false" autofocus>
+      <button id="go">Analyse</button>
+    </div>
+    <div class="picks" id="picks"></div>
+  </div>
+
+  <div id="out"></div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let timer = null;
+
+fetch('/api/config').then(r => r.json()).then(c => {
+  $('#cfg').textContent = `${c.model} · effort ${c.effort} · ${c.max_images} photos`;
+  if (!c.has_key) $('#out').innerHTML =
+    `<div class="err">ANTHROPIC_API_KEY is not set in <span class="mono">.env</span>.</div>`;
+});
+
+fetch('/api/vins').then(r => r.json()).then(d => {
+  $('#picks').innerHTML = (d.vins || []).slice(0, 8).map(v =>
+    `<button class="pick" data-vin="${v.vin}">${esc(v.name)}<b>${v.carfax ? 'CARFAX' : ''}</b></button>`
+  ).join('');
+  document.querySelectorAll('.pick').forEach(b => b.onclick = () => {
+    $('#vin').value = b.dataset.vin; run();
+  });
+});
+
+$('#go').onclick = run;
+$('#vin').onkeydown = e => { if (e.key === 'Enter') run(); };
+
+async function run() {
+  const vin = $('#vin').value.trim().toUpperCase();
+  if (vin.length < 6) return;
+  $('#go').disabled = true;
+  $('#out').innerHTML = '<div class="steps"><div class="step running"><span class="dot"></span>'
+    + '<span class="lbl">Starting…</span></div></div>';
+  const r = await fetch('/api/run', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({vin})
+  });
+  const d = await r.json();
+  if (d.error) { $('#out').innerHTML = `<div class="err">${esc(d.error)}</div>`;
+                 $('#go').disabled = false; return; }
+  clearInterval(timer);
+  timer = setInterval(() => poll(d.job), 1200);
+  poll(d.job);
+}
+
+async function poll(id) {
+  const j = await (await fetch('/api/job/' + id)).json();
+  render(j);
+  if (j.state !== 'running') { clearInterval(timer); $('#go').disabled = false; }
+}
+
+function render(j) {
+  let h = '';
+  if (j.vehicle) h += `<h2 style="font-size:20px;margin:18px 0 2px">${esc(j.vehicle)}</h2>
+    <div class="mono muted" style="margin-bottom:10px">${esc(j.vin)}</div>`;
+
+  h += '<div class="steps">' + (j.steps || []).map(s =>
+    `<div class="step ${s.state}"><span class="dot"></span>
+     <span class="lbl">${esc(s.label)}</span>
+     <span class="det">${esc(s.detail)}</span></div>`).join('');
+  if (j.state === 'running') h +=
+    `<div class="step running"><span class="dot"></span><span class="lbl">Working…</span></div>`;
+  h += '</div>';
+
+  if (j.error) h += `<div class="err">${esc(j.error)}</div>`;
+
+  const g = j.guarantee;
+  if (g) {
+    const KA = {REJECTED:'არ გაიცემა გარანტია', ELIGIBLE:'გარანტია გაიცემა',
+                ELIGIBLE_DOLL_RISK:'გარანტია გაიცემა — კუკლის რისკი'};
+    h += `<div class="verdict v-${g.verdict}">
+      <h2>${g.verdict.replace(/_/g,' ')}</h2>
+      <div class="ka">${KA[g.verdict] || ''}</div>
+      <div class="codes">${(g.reason_codes||[]).map(c=>`<span class="code">${esc(c)}</span>`).join('')}</div>
+    </div>`;
+
+    h += `<section><h2>Doll signals · confidence ${Math.round((g.doll_confidence||0)*100)}%</h2>
+      <table><thead><tr><th style="width:24px"></th><th>Criterion</th><th>Evidence</th></tr></thead>
+      <tbody>${(g.doll_signals||[]).map(s=>`<tr>
+        <td class="${s.triggered?'flag':'muted'}">${s.triggered?'⚑':'·'}</td>
+        <td>${esc(s.criterion)}</td><td class="muted">${esc(s.evidence)}</td></tr>`).join('')}
+      </tbody></table></section>`;
+
+    h += `<section><h2>Data coverage</h2>
+      <div class="mono muted" style="font-size:11.5px">${esc(j.coverage)}</div>
+      ${(g.data_gaps||[]).length ? '<ul>' + g.data_gaps.map(x=>`<li>${esc(x)}</li>`).join('') + '</ul>' : ''}
+      </section>`;
+
+    h += `<section><h2>Reasoning</h2>
+      ${g.reasoning_en.split('\n\n').map(p=>`<p>${esc(p)}</p>`).join('')}
+      <div class="ka-block">${g.reasoning_ka.split('\n\n').map(p=>`<p>${esc(p)}</p>`).join('')}</div>
+      </section>
+      <section><h2>Recommended action</h2><p>${esc(g.recommended_action)}</p></section>`;
+  }
+
+  const d = j.damage;
+  if (d) {
+    h += `<section><h2>Damage findings · hidden-damage risk ${esc(d.hidden_damage_risk)}</h2>
+      <p class="muted">${esc(d.overall_condition)}</p>
+      <table><thead><tr><th>Part</th><th>Damage</th><th>Sev.</th><th>Op</th>
+      <th>Conf.</th><th>Photo</th><th>Evidence</th></tr></thead><tbody>
+      ${(d.findings||[]).map(f=>`<tr>
+        <td class="mono">${esc(f.part)}</td><td>${esc(f.damage)}</td>
+        <td class="sev-${f.severity}">${esc(f.severity)}</td>
+        <td><span class="op">${esc(f.operation)}</span></td>
+        <td class="mono">${Math.round(f.confidence*100)}%</td>
+        <td class="mono">#${f.photo_index}</td>
+        <td class="muted">${esc(f.evidence)}</td></tr>`).join('')}
+      </tbody></table></section>`;
+
+    if ((d.restoration_signs||[]).length) h += `<section><h2>Signs of prior repair</h2>
+      <table><thead><tr><th>Sign</th><th>Location</th><th>Conf.</th><th>Note</th></tr></thead>
+      <tbody>${d.restoration_signs.map(s=>`<tr><td>${esc(s.sign)}</td>
+        <td>${esc(s.location)}</td><td class="mono">${Math.round(s.confidence*100)}%</td>
+        <td class="muted">${esc(s.note)}</td></tr>`).join('')}</tbody></table>
+      <p class="muted" style="margin-top:10px">These feed the doll assessment.</p></section>`;
+
+    if ((d.implied_parts||[]).length) h += `<section><h2>Parts implied, not visible</h2>
+      <div class="codes">${d.implied_parts.map(p=>`<span class="code">${esc(p)}</span>`).join('')}</div>
+      <p class="muted" style="margin-top:10px">A derivation table turns these into line
+      items; pricing is a database lookup, never a model output.</p></section>`;
+
+    h += `<section><h2>Photo coverage</h2>
+      <p><b>Covered:</b> ${esc((d.views_covered||[]).join(', ')) || '—'}<br>
+         <b>Missing:</b> <span class="muted">${esc((d.views_missing||[]).join(', ')) || '—'}</span></p>
+      <div class="shots">${(j.photos||[]).map((src,i)=>
+        `<figure><img src="${src}" data-full="${src}"><figcaption>#${i}</figcaption></figure>`).join('')}</div>
+      <p class="muted" style="margin-top:12px">${esc(d.assessment_note)}</p></section>`;
+  }
+
+  if (j.usage) h += `<div class="cost">${j.usage.calls} call(s) ·
+    ${j.usage.input.toLocaleString()} in / ${j.usage.output.toLocaleString()} out ·
+    <b>$${j.usage.usd.toFixed(4)}</b></div>`;
+
+  $('#out').innerHTML = h;
+  document.querySelectorAll('.shots img').forEach(img => img.onclick = () => {
+    const lb = document.createElement('div');
+    lb.className = 'lb';
+    lb.innerHTML = `<img src="${img.dataset.full}">`;
+    lb.onclick = () => lb.remove();
+    document.body.appendChild(lb);
+  });
+}
+</script>
+</body>
+</html>

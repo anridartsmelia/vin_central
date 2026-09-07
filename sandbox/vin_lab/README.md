@@ -25,6 +25,18 @@ one-off run too.
 
 ## Use
 
+### Web UI
+
+```bash
+./web.sh          # then open http://localhost:8800
+```
+
+Type a VIN or click one of the pre-filled buttons. Progress streams as each
+stage completes; the finished page shows the verdict, all five doll criteria,
+the damage findings table, the photos that were analysed, and the run cost.
+
+### CLI
+
 ```bash
 ./run.sh                             # interactive: type a VIN
 ./run.sh 1GKS1FKT7NR214765           # one-shot

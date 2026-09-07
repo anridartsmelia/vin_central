@@ -153,5 +153,8 @@ def assess_damage(
         schema=DamageAssessment,
         # Being wrong here has a downstream cost, so spend more thinking.
         effort="max",
-        max_tokens=16000,
+        # effort=max spends heavily on thinking before the JSON is emitted;
+        # 16k truncated mid-object on a real 8-photo run. Still well inside
+        # the SDK's 10-minute default timeout, so no streaming needed.
+        max_tokens=32000,
     )

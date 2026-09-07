@@ -64,10 +64,15 @@ class ClaudeClient:
     ) -> T:
         """One structured-output call. Returns a validated pydantic instance.
 
+        Streamed rather than a plain `parse()`: at effort=max the SDK refuses a
+        non-streaming request whose max_tokens could exceed the 10-minute
+        timeout. `stream()` accepts the same pydantic `output_format` and
+        `get_final_message()` returns the parsed result, so nothing else changes.
+
         Adaptive thinking is on (the default for Opus 5) and the system prompt
         carries a cache breakpoint, since it is identical across VINs.
         """
-        response = self.client.messages.parse(
+        with self.client.messages.stream(
             model=self.cfg.model,
             max_tokens=max_tokens,
             system=[
@@ -82,7 +87,8 @@ class ClaudeClient:
             output_config={"effort": effort or self.cfg.effort},
             messages=[{"role": "user", "content": content}],
             output_format=schema,
-        )
+        ) as stream:
+            response = stream.get_final_message()
 
         self.usage.add(label, response.usage)
 
@@ -93,5 +99,16 @@ class ClaudeClient:
                 + (f" ({detail.category})" if detail else "")
             )
         if response.parsed_output is None:
-            raise RuntimeError(f"{label}: no structured output returned")
+            # Almost always truncation: thinking plus a long structured answer
+            # ran past max_tokens, so the JSON never closed.
+            if response.stop_reason == "max_tokens":
+                raise RuntimeError(
+                    f"{label}: hit the {max_tokens:,}-token ceiling before the JSON "
+                    f"was complete ({response.usage.output_tokens:,} output tokens "
+                    f"used). Raise max_tokens or lower effort/VINLAB_MAX_IMAGES."
+                )
+            raise RuntimeError(
+                f"{label}: no structured output returned "
+                f"(stop_reason={response.stop_reason})"
+            )
         return response.parsed_output
