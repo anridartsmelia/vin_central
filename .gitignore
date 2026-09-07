@@ -37,3 +37,7 @@ VIN_Intelligence_Architecture_Whiteboard.html
 # real Kubernetes secrets (examples are committed)
 **/k8s/secrets.yaml
 **/k8s/worker-secrets.yaml
+
+# ---- AI sandbox (venv + generated reports) ----
+sandbox/**/.venv/
+sandbox/**/out/
