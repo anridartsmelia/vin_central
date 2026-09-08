@@ -25,6 +25,7 @@ import { SettingsModule } from './settings/settings.module';
 import { DiscoveryModule } from './discovery/discovery.module';
 import { StorageModule } from './storage/storage.module';
 import { CommonModule } from './common/common.module';
+import { AiModule } from './ai/ai.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { JwtAuthGuard, RolesGuard } from './auth/guards';
 
@@ -62,6 +63,7 @@ import { JwtAuthGuard, RolesGuard } from './auth/guards';
     WorkersModule,
     StorageModule,
     CommonModule,
+    AiModule,
   ],
   controllers: [HealthController],
   providers: [

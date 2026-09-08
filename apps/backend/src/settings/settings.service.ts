@@ -8,6 +8,9 @@ import { SpendEvent } from '../entities/spend-event.entity';
 export const UNIT_COST_CENTS: Record<string, number> = {
   apiauctions: 1, // $0.01 / request
   carfax: 100,    // ~$1.00 / report (adjust to your contract)
+  // Claude usage is metered per call; the real cost is recorded on the
+  // assessment row. This is the cap-check unit, ~$0.30 per call.
+  ai_assessment: 30,
 };
 
 export interface SpendCap {

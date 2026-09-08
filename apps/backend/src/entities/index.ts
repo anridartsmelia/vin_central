@@ -15,6 +15,7 @@ import { AppSetting } from './app-setting.entity';
 import { SpendEvent } from './spend-event.entity';
 import { DiscoveryCandidate } from './discovery-candidate.entity';
 import { ScrapeJob } from './scrape-job.entity';
+import { AiAssessment } from './ai-assessment.entity';
 
 /**
  * Single entity registry — used by the running app (app.module.ts) and by the
@@ -39,4 +40,5 @@ export const ENTITIES = [
   SpendEvent,
   DiscoveryCandidate,
   ScrapeJob,
+  AiAssessment,
 ];
