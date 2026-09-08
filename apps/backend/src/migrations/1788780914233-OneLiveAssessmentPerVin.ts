@@ -10,11 +10,11 @@ export class OneLiveAssessmentPerVin1788780914233 implements MigrationInterface 
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
-      `CREATE UNIQUE INDEX "ux_ai_assessments_live_vin" ON "ai_assessments" ("vin") WHERE status = 'running'`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS "ux_ai_assessments_live_vin" ON "ai_assessments" ("vin") WHERE status = 'running'`,
     );
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP INDEX "public"."ux_ai_assessments_live_vin"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "public"."ux_ai_assessments_live_vin"`);
   }
 }

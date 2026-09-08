@@ -39,8 +39,11 @@ import { JwtAuthGuard, RolesGuard } from './auth/guards';
         type: 'postgres',
         url: config.get<string>('DATABASE_URL'),
         entities: ENTITIES,
-        // Dev convenience only. Production uses migrations (DB_SYNC=false).
-        synchronize: config.get('DB_SYNC', 'true') !== 'false',
+        // Opt IN, never by default. Defaulting this to true meant one env file
+        // that simply omitted DB_SYNC silently let TypeORM rewrite a deployed
+        // schema — it created tables with no migration recorded, after which
+        // every migration failed and the service would not boot.
+        synchronize: config.get('DB_SYNC', 'false') === 'true',
         migrations: [__dirname + '/migrations/*.js'],
         migrationsRun: config.get('DB_MIGRATE', 'false') === 'true',
       }),
