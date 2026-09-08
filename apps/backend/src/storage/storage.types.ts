@@ -4,7 +4,7 @@ import { Readable } from 'stream';
  * A stored object is addressed by a *ref* — an opaque string persisted in the
  * DB (e.g. carfax_reports.file_path). Refs are driver-prefixed:
  *
- *   gdrive:1AbC...          a Google Drive file id
+ *   s3:<bucket>/<key>       an object in S3-compatible storage (MinIO)
  *   local:/app/storage/…    an absolute path on the local filesystem
  *   /app/storage/…          legacy: bare path, read as local
  *
@@ -24,7 +24,7 @@ export interface StorageDriver {
 export const STORAGE_DRIVER = Symbol('STORAGE_DRIVER');
 
 /** Driver prefixes recognised in a ref. Anything else is a bare local path. */
-export const KNOWN_DRIVERS = ['local', 'gdrive'] as const;
+export const KNOWN_DRIVERS = ['local', 's3'] as const;
 
 /**
  * Split "driver:rest" into its parts. Only KNOWN_DRIVERS count as a prefix, so
@@ -32,7 +32,9 @@ export const KNOWN_DRIVERS = ['local', 'gdrive'] as const;
  * path, not the "c" driver).
  */
 export function parseRef(ref: string): { driver: string; id: string } {
-  const m = /^([a-z]+):(.+)$/i.exec(ref);
+  // [a-z][a-z0-9]* , not [a-z]+ : a driver name may contain a digit ("s3"),
+  // and excluding them silently routed every s3: ref to the local driver.
+  const m = /^([a-z][a-z0-9]*):(.+)$/i.exec(ref);
   if (!m) return { driver: 'local', id: ref };
   const driver = m[1].toLowerCase();
   return (KNOWN_DRIVERS as readonly string[]).includes(driver)

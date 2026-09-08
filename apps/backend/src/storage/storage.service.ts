@@ -8,7 +8,7 @@ import { parseRef, StorageDriver, STORAGE_DRIVER } from './storage.types';
  *
  * Writes always go to the active driver. Reads dispatch on the ref's own
  * prefix, so files written before a driver switch keep resolving — a
- * `local:` ref is served from disk even when STORAGE_DRIVER=gdrive.
+ * `local:` ref is served from disk even when STORAGE_DRIVER=s3.
  */
 @Injectable()
 export class StorageService {

@@ -107,7 +107,7 @@ export class CarfaxService {
       if (!pdfRes.ok) throw new Error(`getCarFax download failed: ${await pdfRes.text()}`);
       const buffer = Buffer.from(await pdfRes.arrayBuffer());
 
-      // Ref is driver-prefixed ("gdrive:<id>" / "local:<path>") so the row
+      // Ref is driver-prefixed ("s3:<bucket>/<key>" / "local:<path>") so the row
       // stays resolvable even if the storage driver changes later.
       const ref = await this.storage.put(`CarFax_${vin}.pdf`, buffer, 'application/pdf');
 

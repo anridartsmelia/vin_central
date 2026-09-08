@@ -9,7 +9,7 @@ import { parseRef, StorageDriver } from './storage.types';
 /**
  * Local-filesystem storage. Fine for single-node/dev; in Kubernetes it needs a
  * ReadWriteMany PVC, otherwise files written by one replica are invisible to
- * the others and vanish on restart — see STORAGE_DRIVER=gdrive.
+ * the others and vanish on restart — see STORAGE_DRIVER=s3.
  */
 @Injectable()
 export class LocalStorageDriver implements StorageDriver {

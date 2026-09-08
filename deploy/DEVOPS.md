@@ -36,7 +36,7 @@ Three images, four workloads, one external database.
    └────────────┼──────────────────┘   (see §8)
                 │
         ┌───────▼────────┐      ┌──────────────┐
-        │ Managed Postgres│     │ Google Drive │  CarFax PDFs
+        │ Managed Postgres│     │ MinIO (S3)   │  CarFax PDFs
         └────────────────┘      └──────────────┘
 ```
 
@@ -64,7 +64,7 @@ overlaps two of them.
 | 3 | **Node pool labelled `pool: workers`** | The worker's `nodeSelector`. Workers are CPU/memory heavy and should not share nodes with the API. Remove the `nodeSelector` block if you have no dedicated pool. |
 | 4 | **Ingress controller + cert-manager** | Manifest assumes a `letsencrypt` ClusterIssuer and host `vin.yourcompany.com` — change both. |
 | 5 | **DNS A/CNAME** → ingress load balancer | |
-| 6 | **Google Drive service account** | See §6. Only if `STORAGE_DRIVER=gdrive` (recommended). |
+| 6 | **MinIO bucket + service-account keys** | See §6. Only if `STORAGE_DRIVER=s3` (recommended over a PVC). |
 
 **Worker node sizing:** each worker runs a Chromium instance. Budget **2 vCPU /
 4 GiB per worker**. Prefer scaling `replicas` (one worker per pod) over raising
@@ -158,8 +158,9 @@ kubectl -n vin-central create secret docker-registry gitlab-registry \
 | `APIAUCTIONS_API_TOKEN` | ✅ | Paid per call |
 | `CARFAX_USER` / `CARFAX_PASSWORD` | ✅ | Paid per report (~$1) |
 | `APIAUCTIONS_BASE_URL`, `NHTSA_BASE_URL`, `CARFAX_BASE_URL` | | Defaults are correct |
-| `STORAGE_DRIVER` | | `local` or `gdrive` — see §6 |
-| `GDRIVE_CLIENT_EMAIL` / `GDRIVE_PRIVATE_KEY` / `GDRIVE_FOLDER_ID` | gdrive only | See §6 |
+| `STORAGE_DRIVER` | | `local` or `s3` — see §6 |
+| `S3_ENDPOINT` / `S3_BUCKET` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | s3 only | The cluster's MinIO. All four required — the pod will not start if any is missing. |
+| `S3_PREFIX`, `S3_REGION`, `S3_FORCE_PATH_STYLE` | | Default `carfax/`, `us-east-1`, `true` |
 | `ANTHROPIC_API_KEY` | | AI assessments. Paid once per VIN (~$0.25–0.75); a repeat request is refused with 409. **Omit it and the AI endpoints report `configured:false` and the UI hides the trigger** — nothing else breaks. |
 | `AI_MODEL` | | Default `claude-opus-5` |
 | `AI_EFFORT` | | `low`\|`medium`\|`high`\|`xhigh`\|`max`, default `high`. The damage pass always runs at `max`. |
@@ -207,7 +208,7 @@ kubectl -n vin-central create secret docker-registry gitlab-registry ...   # §3
 
 # Secrets: fill two plain KEY=value files (start from the .env.example files
 # in the backend and scrapers repos), then generate both Secrets at once.
-# This avoids hand-editing YAML — the Google Drive private key in particular
+# This avoids hand-editing YAML — the S3 secret key in particular
 # is easy to break with wrong quoting. It also fails if the two WORKER_TOKEN
 # values disagree, which would otherwise 401 every worker.
 ./make-secrets.sh backend.env worker.env | kubectl apply -f -
@@ -236,37 +237,38 @@ revert database migrations — see §7.
 
 ---
 
-## 6. Storage — CarFax PDFs
+## 6. Blob storage (CarFax PDFs)
 
-The only files the platform writes. Vehicle photos are **not** stored; they are
-hotlinked from auction CDNs.
+`STORAGE_DRIVER` selects where generated files go. Refs are stored
+driver-prefixed (`s3:<bucket>/<key>`, `local:<path>`), so switching drivers
+never orphans rows written by the previous one — each ref still resolves to the
+store that holds it.
 
-**`STORAGE_DRIVER=gdrive` is recommended in-cluster.** No volume required,
-survives pod restarts, shared by all replicas.
+**`local`** writes to `CARFAX_STORAGE_DIR` on the container filesystem. In
+Kubernetes that needs a **ReadWriteMany PVC**. Without one the PDFs are lost on
+every pod restart — and that is not merely inconvenient: `CarfaxService.collect`
+calls `storage.exists()` to decide whether it can reuse a cached report, so a
+missing file means the report is bought again at roughly $1.
 
-Setup:
-1. Google Cloud console → project → enable **Google Drive API**.
-2. Create a **Service Account** → Keys → Add key → JSON.
-3. Create the target folder inside a **Shared Drive** (*not* "My Drive") and
-   share it with the service account's email as **Content manager**. A service
-   account has no usable personal quota and files it owns in a personal drive
-   get orphaned — this step is not optional.
-4. `GDRIVE_FOLDER_ID` is the last path segment of the folder URL.
-5. From the JSON key: `client_email` → `GDRIVE_CLIENT_EMAIL`,
-   `private_key` → `GDRIVE_PRIVATE_KEY` (keep the `\n` escapes verbatim).
+**`s3`** targets any S3-compatible store, which here means the cluster's MinIO.
+Preferred: no volume to provision, survives restarts, and shared by every
+replica.
 
-Downloads stream through the backend (`GET /api/carfax/:vin/pdf`) — Drive has
-no presigned-URL equivalent, so files stay private and are never link-shared.
+What DevOps needs to supply for `s3`:
 
-**If you choose `STORAGE_DRIVER=local` instead**, you *must* attach a
-**ReadWriteMany** PVC at `CARFAX_STORAGE_DIR`. Without it, PDFs land on one
-pod's ephemeral disk: the other replica returns 404 and everything is lost on
-restart while the database rows still point at the missing files.
+| Value | Notes |
+| --- | --- |
+| `S3_ENDPOINT` | in-cluster service URL, e.g. `http://minio.minio.svc.cluster.local:9000`. `http` is fine inside the cluster |
+| `S3_BUCKET` | a bucket the app owns, or a shared one plus `S3_PREFIX` |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | a MinIO service account scoped to read/write that bucket only |
 
-Stored refs are driver-prefixed (`gdrive:<id>` / `local:<path>`), so switching
-drivers later keeps old files readable.
+Keep `S3_FORCE_PATH_STYLE=true` for MinIO — virtual-host addressing would try
+to resolve `<bucket>.minio…` and fail.
 
----
+Google Drive was evaluated and dropped: a service account has no Drive storage
+quota, so uploads must target a Shared Drive (Workspace-only), a Shared Drive
+caps at 500,000 items, and Drive has no presigned-URL equivalent so every byte
+would proxy through the backend.
 
 ## 7. Database & migrations
 
@@ -383,7 +385,7 @@ API call. Set it in Admin → Settings on day one.
 | Provision managed Postgres + backups | DevOps |
 | Create registry pull secret, node pool, DNS, TLS issuer | DevOps |
 | Set `KUBE_CONFIG` CI/CD variable in each of the 3 GitLab projects | DevOps |
-| Fill Google Drive service-account values, verify one CarFax fetch | DevOps + app owner |
+| Fill the MinIO bucket + keys, verify one CarFax fetch | DevOps + app owner |
 | Set the ingress host (currently `vin.yourcompany.com`) | DevOps |
 | Choose secrets tooling (plain Secrets today) | DevOps |
 | Provision the office worker machine | IT |
