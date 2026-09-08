@@ -167,3 +167,77 @@ export interface SubmitResult {
   nhtsa?: any; apiAuctions?: any; carfax?: any; autohelperbot?: any;
   copartLots?: any[]; iaaiLots?: any[];
 }
+
+// ---- AI assessments ----
+export type AiVerdict = 'REJECTED' | 'ELIGIBLE' | 'ELIGIBLE_DOLL_RISK';
+
+export interface AiStep {
+  label: string;
+  detail: string;
+  state: 'running' | 'done' | 'skipped';
+}
+export interface AiDollSignal {
+  criterion: string;
+  triggered: boolean;
+  evidence: string;
+}
+export interface AiGuarantee {
+  verdict: AiVerdict;
+  reason_codes: string[];
+  canonical_damage: string[];
+  doll_signals: AiDollSignal[];
+  doll_confidence: number;
+  data_gaps: string[];
+  reasoning_en: string;
+  reasoning_ka: string;
+  recommended_action: string;
+}
+export interface AiFinding {
+  part: string;
+  damage: string;
+  severity: 'minor' | 'moderate' | 'severe';
+  operation: 'repair' | 'replace' | 'blend' | 'inspect';
+  confidence: number;
+  evidence: string;
+  photo_index: number;
+}
+export interface AiRestorationSign {
+  sign: string;
+  location: string;
+  confidence: number;
+  note: string;
+}
+export interface AiDamage {
+  views_covered: string[];
+  views_missing: string[];
+  findings: AiFinding[];
+  restoration_signs: AiRestorationSign[];
+  implied_parts: string[];
+  hidden_damage_risk: 'minor' | 'moderate' | 'severe';
+  hidden_damage_note: string;
+  overall_condition: string;
+  assessment_note: string;
+}
+export interface AiAssessment {
+  id: number;
+  vin: string;
+  status: 'running' | 'done' | 'error';
+  steps: AiStep[];
+  verdict: AiVerdict | null;
+  reasonCodes: string[];
+  dollConfidence: number | null;
+  guarantee: AiGuarantee | null;
+  damage: AiDamage | null;
+  photoUrls: string[];
+  vehicle: string | null;
+  coverage: string | null;
+  model: string | null;
+  promptVersion: string | null;
+  inputTokens: number;
+  outputTokens: number;
+  costCents: number;
+  requestedBy: string | null;
+  error: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}

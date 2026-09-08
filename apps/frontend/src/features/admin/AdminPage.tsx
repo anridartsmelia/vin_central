@@ -5,8 +5,9 @@ import { UsersPanel } from './UsersPanel';
 import { SettingsPanel } from './SettingsPanel';
 import { DiscoveryPanel } from './DiscoveryPanel';
 import { WorkersPanel } from './WorkersPanel';
+import { AiAssessmentsPanel } from '../ai/AiAssessmentsPanel';
 
-type Section = 'overview' | 'workers' | 'discovery' | 'users' | 'history' | 'settings';
+type Section = 'overview' | 'ai' | 'workers' | 'discovery' | 'users' | 'history' | 'settings';
 
 const num = (n: any) => Number(n ?? 0).toLocaleString();
 
@@ -73,6 +74,7 @@ export function AdminPage({ onSelectVin }: { onSelectVin: (vin: string) => void 
 
       <div className="tabs" style={{ marginLeft: 0, marginBottom: 18, display: 'inline-flex' }}>
         <button className={`tab ${section === 'overview' ? 'active' : ''}`} onClick={() => setSection('overview')}>Overview</button>
+        <button className={`tab ${section === 'ai' ? 'active' : ''}`} onClick={() => setSection('ai')}>AI assessments</button>
         <button className={`tab ${section === 'workers' ? 'active' : ''}`} onClick={() => setSection('workers')}>Workers</button>
         <button className={`tab ${section === 'discovery' ? 'active' : ''}`} onClick={() => setSection('discovery')}>Candidates</button>
         <button className={`tab ${section === 'users' ? 'active' : ''}`} onClick={() => setSection('users')}>Users</button>
@@ -163,6 +165,8 @@ export function AdminPage({ onSelectVin }: { onSelectVin: (vin: string) => void 
           )}
         </>
       )}
+
+      {section === 'ai' && <AiAssessmentsPanel onSelectVin={onSelectVin} />}
 
       {section === 'workers' && <WorkersPanel />}
 

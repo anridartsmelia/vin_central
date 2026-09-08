@@ -2,6 +2,7 @@ import { API_BASE_URL } from '../config';
 import type {
   AuthUser, CollectNewResult, CollectResult, MyautoAnalytics, MyautoListing, MyautoStats,
   MyLookup, Role, RunRow, UserRow, VehicleDetail, VehicleList, WorkerJobRow,
+  AiAssessment,
 } from './types';
 
 /** Friendly error with the backend's message extracted. */
@@ -54,6 +55,32 @@ async function req<T>(path: string, opts?: RequestInit): Promise<T> {
     throw new ApiError(msg, res.status);
   }
   return body as T;
+}
+
+/**
+ * Same auth and error handling as req(), but for a binary body. A plain
+ * <a href> cannot carry the Authorization header, so guarded file routes have
+ * to be fetched rather than linked.
+ */
+async function reqBlob(path: string): Promise<Blob> {
+  const token = tokenStore.get();
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}${path}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  } catch {
+    throw new ApiError("Can't reach the server. Is the backend running?");
+  }
+  if (res.status === 401) {
+    tokenStore.clear();
+    onUnauthorized?.();
+  }
+  if (!res.ok) {
+    const body = safeParse(await res.text());
+    throw new ApiError(body?.message ?? `Could not load the file (HTTP ${res.status}).`, res.status);
+  }
+  return res.blob();
 }
 
 function safeParse(s: string) {
@@ -122,7 +149,7 @@ export const api = {
       { method: 'POST', body: JSON.stringify({ vin }) },
     ),
 
-  carfaxPdfUrl: (vin: string) => `${API_BASE_URL}/carfax/${encodeURIComponent(vin)}/pdf`,
+  carfaxPdf: (vin: string) => reqBlob(`/carfax/${encodeURIComponent(vin)}/pdf`),
 
   // ---- settings / spend cap ----
   settings: () => req<any>(`/settings`),
@@ -167,6 +194,15 @@ export const api = {
   myautoOne: (carId: string) => req<any>(`/myauto/listings/${encodeURIComponent(carId)}`),
   myautoCollect: (maxPages = 40) =>
     req<CollectNewResult>(`/myauto/collect`, { method: 'POST', body: JSON.stringify({ maxPages }) }),
+
+  // ---- AI assessments ----
+  aiStatus: () => req<{ configured: boolean }>(`/ai/status`),
+  aiAssess: (vin: string) =>
+    req<AiAssessment>(`/ai/assess`, { method: 'POST', body: JSON.stringify({ vin }) }),
+  aiAssessment: (id: number) => req<AiAssessment>(`/ai/assessments/${id}`),
+  aiHistory: (vin?: string, limit = 50) =>
+    req<AiAssessment[]>(`/ai/assessments?limit=${limit}${vin ? `&vin=${encodeURIComponent(vin)}` : ''}`),
+  aiLatest: (vin: string) => req<AiAssessment | null>(`/ai/latest/${encodeURIComponent(vin)}`),
 
   runs: (vin?: string) =>
     req<RunRow[]>(`/runs?limit=${vin ? 50 : 30}${vin ? `&vin=${encodeURIComponent(vin)}` : ''}`),

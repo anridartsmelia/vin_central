@@ -900,3 +900,284 @@ h1, h2, .brandname {
 .switch input:checked + .slider { background: var(--good); }
 .switch input:checked + .slider:before { transform: translateX(16px); }
 .switch input:focus-visible + .slider { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+/* ============================================================
+   AI assessment — guarantee verdict + damage report
+   Verdicts borrow the status vocabulary (good / warn / bad) and never
+   the brand color: an approval must not read as "the app did something".
+   ============================================================ */
+.ai-intro { margin: 0 0 12px; font-size: 13px; line-height: 1.5; }
+
+/* ---------- pipeline steps (live in the drawer, audit in the report) ---------- */
+.ai-steps { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.ai-steps li {
+  display: grid; grid-template-columns: 14px minmax(0, auto) minmax(0, 1fr);
+  align-items: baseline; gap: 10px; padding: 7px 0; font-size: 13px;
+  border-top: 1px solid var(--line);
+}
+.ai-steps li:first-child { border-top: none; }
+.ai-dot { width: 7px; height: 7px; border-radius: 2px; background: var(--line-strong); align-self: center; }
+.ai-steps li.done .ai-dot { background: var(--good); }
+.ai-steps li.running .ai-dot { background: var(--live); animation: pulse 1s infinite; }
+.ai-steps li.skipped .ai-dot { background: var(--ink-faint); }
+.ai-step-lbl { font-weight: 600; white-space: nowrap; }
+.ai-steps li.skipped .ai-step-lbl { color: var(--ink-faint); font-weight: 500; }
+.ai-step-det {
+  color: var(--ink-faint); font-family: var(--font-mono); font-size: 11.5px;
+  overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ---------- standing verdict strip (drawer) ---------- */
+.ai-strip {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  width: 100%; margin-top: 14px; padding: 12px 14px; text-align: left; cursor: pointer;
+  border: 1px solid var(--line); border-left: 3px solid var(--line-strong);
+  border-radius: var(--r-sm); background: var(--card); color: inherit;
+  transition: border-color .12s ease-out, background .12s ease-out;
+}
+.ai-strip:hover { border-color: var(--line-strong); }
+.ai-strip.good  { border-left-color: var(--good); background: var(--good-wash); }
+.ai-strip.warn  { border-left-color: var(--warn); background: var(--warn-wash); }
+.ai-strip.bad   { border-left-color: var(--bad);  background: var(--bad-wash); }
+.ai-strip-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ai-strip-main b { font-size: 14.5px; }
+.ai-strip.good .ai-strip-main b { color: var(--good); }
+.ai-strip.warn .ai-strip-main b { color: var(--warn); }
+.ai-strip.bad  .ai-strip-main b { color: var(--bad); }
+.ai-strip-facts {
+  display: flex; gap: 10px; flex-wrap: wrap; font-family: var(--font-mono);
+  font-size: 11px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .06em;
+}
+/* Georgian: never condensed, never uppercased — the script does not take it. */
+.ai-ka { font-size: 13px; color: var(--ink-soft); text-transform: none; letter-spacing: 0; }
+
+/* ---------- reason / part codes ---------- */
+.ai-codes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.ai-code {
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: .04em;
+  padding: 3px 9px; border-radius: 4px; background: var(--bg);
+  border: 1px solid var(--line); color: var(--ink-soft);
+}
+
+/* ---------- callouts ---------- */
+.ai-callout {
+  display: flex; gap: 10px; margin-top: 12px; padding: 11px 13px; font-size: 13px; line-height: 1.5;
+  border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg);
+}
+.ai-callout > svg { flex: none; margin-top: 2px; }
+.ai-callout.warn { background: var(--warn-wash); border-color: transparent; color: var(--warn); }
+.ai-callout.bad  { background: var(--bad-wash);  border-color: transparent; color: var(--bad); }
+.ai-callout b { display: block; }
+.ai-list { margin: 0; padding-left: 18px; }
+.ai-list li + li { margin-top: 4px; }
+
+/* ---------- earlier runs ---------- */
+.ai-history { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 10px; }
+.ai-history-lbl {
+  display: block; font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--ink-faint); margin-bottom: 4px;
+}
+.ai-hrow {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 0;
+  background: none; border: none; border-top: 1px solid var(--line);
+  color: inherit; font-size: 12.5px; text-align: left; cursor: pointer;
+}
+.ai-hrow:first-of-type { border-top: none; }
+.ai-hrow:hover .ai-hverdict { color: var(--brand-ink); }
+.ai-hbar { width: 3px; height: 18px; border-radius: 2px; background: var(--line-strong); flex: none; }
+.ai-hbar.good { background: var(--good); }
+.ai-hbar.warn { background: var(--warn); }
+.ai-hbar.bad  { background: var(--bad); }
+.ai-hverdict { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-hrow .muted { white-space: nowrap; font-size: 11.5px; }
+
+/* ---------- report modal ---------- */
+.ai-modal-scrim {
+  position: fixed; inset: 0; z-index: 69;
+  background: color-mix(in srgb, #0b0d10 62%, transparent); animation: fade .15s ease-out;
+}
+.ai-modal {
+  position: fixed; z-index: 70; inset: 3vh 0 0; margin: 0 auto; width: min(880px, 96vw);
+  display: flex; flex-direction: column;
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: var(--shadow-lg); overflow: hidden;
+}
+.ai-modal-top {
+  display: flex; align-items: flex-start; gap: 14px; padding: 18px 22px 14px;
+  border-bottom: 1px solid var(--line); background: var(--card);
+}
+.ai-modal-id { flex: 1; min-width: 0; }
+.ai-modal-eyebrow {
+  display: block; font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .16em;
+  text-transform: uppercase; color: var(--ink-faint); margin-bottom: 4px;
+}
+.ai-modal-top h2 { margin: 0; font-size: clamp(20px, 3.2vw, 26px); line-height: 1.1; }
+.ai-modal-meta {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px;
+  font-size: 12px; color: var(--ink-faint);
+}
+.ai-modal-meta .mono { letter-spacing: .05em; }
+.ai-sep { opacity: .5; }
+.ai-tag {
+  font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; letter-spacing: .1em;
+  text-transform: uppercase; padding: 3px 8px; border-radius: 4px; white-space: nowrap;
+  background: var(--line); color: var(--ink-soft);
+}
+.ai-tag.good { background: var(--good-wash); color: var(--good); }
+.ai-tag.warn { background: var(--warn-wash); color: var(--warn); }
+.ai-tag.bad  { background: var(--bad-wash);  color: var(--bad); }
+.ai-modal-tools { display: flex; align-items: center; gap: 8px; flex: none; }
+.ai-modal-body { overflow-y: auto; padding: 22px 22px 60px; }
+@media (max-width: 560px) {
+  .ai-modal { inset: 0; width: 100%; border-radius: 0; }
+  .ai-modal-top { padding: 14px 16px 12px; }
+  .ai-modal-body { padding: 16px 16px 48px; }
+  /* The meta line wraps to three rows here; trailing dots read as typos. */
+  .ai-modal-meta .ai-sep { display: none; }
+  .ai-modal-meta { gap: 4px 10px; }
+}
+
+/* ---------- report body ---------- */
+.ai-verdict {
+  display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+  padding: 18px 20px; border-radius: var(--r); border: 1px solid var(--line); border-left-width: 4px;
+}
+.ai-verdict.good { border-left-color: var(--good); background: var(--good-wash); }
+.ai-verdict.warn { border-left-color: var(--warn); background: var(--warn-wash); }
+.ai-verdict.bad  { border-left-color: var(--bad);  background: var(--bad-wash); }
+.ai-verdict-main { min-width: 0; }
+.ai-verdict-code {
+  font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .16em;
+  text-transform: uppercase; color: var(--ink-faint);
+}
+.ai-verdict h2 { margin: 2px 0 0; font-size: clamp(24px, 4.5vw, 32px); line-height: 1.05; }
+.ai-verdict.good h2 { color: var(--good); }
+.ai-verdict.warn h2 { color: var(--warn); }
+.ai-verdict.bad  h2 { color: var(--bad); }
+.ai-verdict .ai-ka { margin: 4px 0 0; font-size: 15px; }
+.ai-doll { flex: none; min-width: 150px; }
+.ai-doll-lbl {
+  display: block; font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--ink-faint);
+}
+.ai-doll-val { display: block; font-family: var(--font-mono); font-size: 22px; font-weight: 600; line-height: 1.2; }
+.ai-meter { display: block; height: 6px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 12%, transparent); overflow: hidden; margin-top: 5px; }
+.ai-meter-fill { display: block; height: 100%; border-radius: 2px; background: currentColor; }
+.ai-verdict.good .ai-meter-fill { background: var(--good); }
+.ai-verdict.warn .ai-meter-fill { background: var(--warn); }
+.ai-verdict.bad  .ai-meter-fill { background: var(--bad); }
+
+.ai-sec { margin-top: 30px; }
+.ai-sec > h3 {
+  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 0 0 10px;
+  font-family: var(--font-display); text-transform: uppercase; letter-spacing: .04em;
+  font-size: 17px; font-weight: 700; padding-bottom: 6px; border-bottom: 1px solid var(--line-strong);
+}
+.ai-sec > h3 .muted { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .1em; font-weight: 500; }
+.ai-risk {
+  margin-left: auto; font-family: var(--font-mono); font-size: 9.5px; font-weight: 600;
+  letter-spacing: .1em; padding: 3px 8px; border-radius: 4px; text-transform: uppercase;
+}
+.ai-risk.good { background: var(--good-wash); color: var(--good); }
+.ai-risk.warn { background: var(--warn-wash); color: var(--warn); }
+.ai-risk.bad  { background: var(--bad-wash);  color: var(--bad); }
+.ai-para { margin: 0 0 10px; font-size: 14px; line-height: 1.62; max-width: 68ch; }
+.ai-ka-block {
+  margin-top: 14px; padding: 12px 15px; border-left: 3px solid var(--line-strong);
+  background: var(--bg); border-radius: 0 var(--r-sm) var(--r-sm) 0;
+}
+.ai-ka-block p { margin: 0 0 8px; font-size: 14px; line-height: 1.75; }
+.ai-ka-block p:last-child { margin-bottom: 0; }
+
+.ai-tablewrap { overflow-x: auto; }
+.ai-table { min-width: 760px; table-layout: fixed; }
+.ai-table td { vertical-align: top; }
+/* Short columns hold a pill or a percentage — never let one break mid-word. */
+.ai-table td.mono, .ai-table td:has(> .ai-sev), .ai-table td:has(> .ai-op) { white-space: nowrap; }
+.ai-table tbody tr.flagged { background: var(--warn-wash); }
+.ai-table tbody tr.flagged:hover { background: var(--warn-wash); }
+.ai-flag { color: var(--warn); font-weight: 700; text-align: center; }
+.ai-table tbody tr:not(.flagged) .ai-flag { color: var(--ink-faint); font-weight: 400; }
+.ai-sev, .ai-op {
+  font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: .08em;
+  text-transform: uppercase; padding: 2px 7px; border-radius: 4px; white-space: nowrap;
+}
+.ai-sev { background: var(--line); color: var(--ink-soft); }
+.ai-sev.good { background: var(--good-wash); color: var(--good); }
+.ai-sev.warn { background: var(--warn-wash); color: var(--warn); }
+.ai-sev.bad  { background: var(--bad-wash);  color: var(--bad); }
+.ai-op { background: var(--bg); border: 1px solid var(--line); color: var(--ink-soft); }
+.ai-thumb {
+  width: 52px; height: 40px; object-fit: cover; border-radius: 4px; cursor: zoom-in;
+  border: 1px solid var(--line); background: var(--line); display: block;
+}
+.ai-thumb:hover { border-color: var(--brand); }
+.ai-missing { color: var(--warn); }
+
+.ai-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-top: 12px; }
+.ai-shots figure { margin: 0; position: relative; cursor: zoom-in; }
+.ai-shots img {
+  width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block;
+  border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--line);
+}
+.ai-shots figure:hover img { border-color: var(--brand); }
+.ai-shots figcaption {
+  position: absolute; left: 6px; bottom: 6px; font-family: var(--font-mono); font-size: 10px;
+  padding: 1px 6px; border-radius: 3px; background: rgba(10, 14, 22, .72); color: #fff;
+}
+
+.ai-audit { border-top: 1px solid var(--line); padding-top: 18px; }
+.ai-audit .facts { margin-top: 12px; font-size: 13px; }
+.ai-audit .ai-steps { margin-top: 0; }
+.ai-disclaimer { margin-top: 14px; font-size: 12px; max-width: none; }
+
+/* ---------- print / save-as-PDF ----------
+   The report is the page: chrome, navigation and the drawer behind it are
+   dropped so the browser's own PDF export produces the deliverable. */
+@media print {
+  /* Scoped to :has() so an ordinary Cmd-P elsewhere in the app still prints
+     the page the user is looking at. */
+  /* Paper is white whatever the screen was: a dark-theme reader would
+     otherwise export near-white text onto a white page. */
+  /* Selector list, not a bare :root — it has to out-specify the dark palette,
+     which is declared under :root:not([data-theme='light']). */
+  :root,
+  :root:not([data-theme='light']),
+  :root[data-theme='dark'],
+  :root[data-theme='light'] {
+    --bg: #ffffff; --card: #ffffff; --ink: #181c22; --ink-soft: #4f5561; --ink-faint: #6c7280;
+    --line: #d7dade; --line-strong: #b6bcc4;
+    --brand: #d2440c; --brand-ink: #a83407; --brand-wash: #f9eae0; --brand-contrast: #ffffff;
+    --live: #0a7ea4; --live-wash: #eef6f9;
+    --good: #146b3d; --good-wash: #eef6f1;
+    --warn: #7a5e08; --warn-wash: #f8f3e2;
+    --bad: #a92b35;  --bad-wash: #fbeef0;
+    --shadow-sm: none; --shadow-md: none; --shadow-lg: none;
+  }
+  /* The modal locks body scrolling while it is open; left in place, that
+     clips a multi-page report down to one sheet. */
+  html:has(.ai-modal), body:has(.ai-modal) {
+    height: auto !important; overflow: visible !important;
+    background: #fff; background-image: none; color: var(--ink);
+  }
+  body:has(.ai-modal) > #root,
+  body:has(.ai-modal) .ai-modal-scrim,
+  body:has(.ai-modal) .ai-modal-tools,
+  body:has(.ai-modal) .lb { display: none !important; }
+  .ai-modal {
+    position: static; inset: auto; width: 100%; max-width: none;
+    border: none; border-radius: 0; box-shadow: none; overflow: visible;
+  }
+  .ai-modal-top { padding: 0 0 12px; border-bottom: 2px solid #000; }
+  .ai-modal-body { overflow: visible; padding: 0; }
+  .ai-sec { break-inside: avoid; page-break-inside: avoid; margin-top: 22px; }
+  .ai-tablewrap { overflow: visible; }
+  .ai-table { min-width: 0; font-size: 10.5px; }
+  .ai-table td, .ai-table th { padding: 5px 7px; }
+  .ai-thumb { width: 40px; height: 30px; }
+  .ai-shots { grid-template-columns: repeat(4, 1fr); }
+  .ai-verdict { break-inside: avoid; }
+  .ai-table tbody tr.flagged td { border-top-color: var(--warn); }
+  .ai-shots figure { break-inside: avoid; }
+  a[href]::after { content: none; }
+}

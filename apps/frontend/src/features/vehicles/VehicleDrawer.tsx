@@ -6,6 +6,7 @@ import { Drawer } from '../../ui/Drawer';
 import { Lightbox } from '../../ui/Lightbox';
 import { useToast } from '../../ui/Toast';
 import { Bolt, Car, Refresh, Copy, ExtLink, History } from '../../ui/icons';
+import { AiPanel } from '../ai/AiPanel';
 
 const KIND_ORDER = ['market', 'specs', 'history', 'other'] as const;
 const KIND_LABEL: Record<string, string> = {
@@ -88,6 +89,38 @@ export function VehicleDrawer({ vin, onClose }: { vin: string; onClose: () => vo
     }
   }
 
+  /**
+   * The PDF route is behind the JWT guard, so it cannot be a plain link — the
+   * browser would navigate without the Authorization header and get a 401.
+   * Fetch it, then hand the tab a blob URL.
+   */
+  async function openCarfaxPdf() {
+    setBusy('pdf');
+    // Opened before the await: a window.open() that follows one is unsolicited
+    // as far as the popup blocker is concerned.
+    const tab = window.open('', '_blank');
+    let url: string | null = null;
+    try {
+      url = URL.createObjectURL(await api.carfaxPdf(vin));
+      if (tab) {
+        tab.location.href = url;
+      } else {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `CarFax_${vin}.pdf`;
+        a.click();
+      }
+      // Late revoke: the tab still needs the URL after we stop looking at it.
+      window.setTimeout(() => URL.revokeObjectURL(url as string), 60_000);
+    } catch (e) {
+      tab?.close();
+      if (url) URL.revokeObjectURL(url);
+      toast.err(e instanceof ApiError ? e.message : 'Could not open the CarFax PDF.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const api1 = (data?.apiAuctions as any)?.raw?.[0];
   const hasCarfax = (data?.carfax as any)?.status === 'Success';
   const photos: string[] = [
@@ -134,7 +167,9 @@ export function VehicleDrawer({ vin, onClose }: { vin: string; onClose: () => vo
                 {busy === 'ahb' ? <><span className="spin" /> AutoHelperBot…</> : 'AutoHelperBot'}
               </button>
               {hasCarfax ? (
-                <a className="btn ghost" href={api.carfaxPdfUrl(vin)} target="_blank" rel="noreferrer">CarFax PDF</a>
+                <button className="btn ghost" disabled={!!busy} onClick={openCarfaxPdf}>
+                  {busy === 'pdf' ? <><span className="spin" /> Opening…</> : 'CarFax PDF'}
+                </button>
               ) : (
                 <button className="btn ghost" disabled={!!busy}
                   onClick={() => run('carfax', 'Getting CarFax report', () => api.collectCarfax(vin))}>
@@ -143,6 +178,8 @@ export function VehicleDrawer({ vin, onClose }: { vin: string; onClose: () => vo
               )}
             </div>
           </div>
+
+          <AiPanel vin={vin} />
 
           {/* Direct links to the auction sites */}
           {(copartLots.length > 0 || iaaiLots.length > 0 || ahbLink) && (
