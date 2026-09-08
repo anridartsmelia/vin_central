@@ -9,6 +9,7 @@ import { ProvenanceService } from '../provenance/provenance.service';
 import { mapCarfax } from '../provenance/mappers';
 import { SettingsService } from '../settings/settings.service';
 import { StorageService } from '../storage/storage.service';
+import { extractPdfText, normalise } from './pdf-text';
 
 @Injectable()
 export class CarfaxService {
@@ -121,6 +122,44 @@ export class CarfaxService {
       await this.runs.finish(run, 'error', err?.message ?? String(err));
       throw err;
     }
+  }
+
+  /**
+   * The report as plain text, extracted on first use and cached on the row.
+   * Returns null when there is no report, or when the PDF cannot be read —
+   * a bad PDF must degrade the assessment, not fail it.
+   */
+  async textFor(vinRaw: string): Promise<string | null> {
+    const vin = vinRaw.trim().toUpperCase();
+    const row = await this.reports.findOne({
+      where: { vin, status: 'Success' },
+      order: { fetchedAt: 'DESC' },
+    });
+    if (!row?.filePath) return null;
+    if (row.text) return row.text;
+
+    try {
+      const buf = await this.readAll(await this.storage.getStream(row.filePath));
+      const text = normalise(await extractPdfText(buf));
+      if (!text) {
+        this.logger.warn(`CarFax ${vin}: PDF produced no text (scanned image?)`);
+        return null;
+      }
+      await this.reports.update({ id: row.id }, { text });
+      this.logger.log(`CarFax ${vin}: extracted ${text.length} chars from the PDF`);
+      return text;
+    } catch (e) {
+      this.logger.warn(
+        `CarFax ${vin}: text extraction failed — ${e instanceof Error ? e.message : String(e)}`,
+      );
+      return null;
+    }
+  }
+
+  private async readAll(stream: Readable): Promise<Buffer> {
+    const chunks: Buffer[] = [];
+    for await (const c of stream) chunks.push(Buffer.from(c));
+    return Buffer.concat(chunks);
   }
 
   /** Open the stored PDF for streaming, or throw 404. */

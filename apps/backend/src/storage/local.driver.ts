@@ -33,15 +33,31 @@ export class LocalStorageDriver implements StorageDriver {
   }
 
   async getStream(ref: string): Promise<Readable> {
-    const { id } = parseRef(ref);
-    if (!(await this.pathExists(id))) {
+    const resolved = await this.resolve(parseRef(ref).id);
+    if (!resolved) {
       throw new NotFoundException('The stored file is no longer on disk.');
     }
-    return createReadStream(id);
+    return createReadStream(resolved);
   }
 
   async exists(ref: string): Promise<boolean> {
-    return this.pathExists(parseRef(ref).id);
+    return (await this.resolve(parseRef(ref).id)) !== null;
+  }
+
+  /**
+   * Refs hold the absolute path they were written with, which stops being true
+   * the moment the repository moves or the code runs in a container. The file
+   * name is the durable part, so fall back to it inside the configured
+   * directory rather than reporting a file we are still holding as lost.
+   */
+  private async resolve(id: string): Promise<string | null> {
+    if (await this.pathExists(id)) return id;
+    const byName = path.join(this.dir, path.basename(id));
+    if (byName !== id && (await this.pathExists(byName))) {
+      this.logger.warn(`Stale ref resolved by filename: ${id} -> ${byName}`);
+      return byName;
+    }
+    return null;
   }
 
   private async pathExists(p: string): Promise<boolean> {
