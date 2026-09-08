@@ -160,6 +160,10 @@ kubectl -n vin-central create secret docker-registry gitlab-registry \
 | `APIAUCTIONS_BASE_URL`, `NHTSA_BASE_URL`, `CARFAX_BASE_URL` | | Defaults are correct |
 | `STORAGE_DRIVER` | | `local` or `gdrive` — see §6 |
 | `GDRIVE_CLIENT_EMAIL` / `GDRIVE_PRIVATE_KEY` / `GDRIVE_FOLDER_ID` | gdrive only | See §6 |
+| `ANTHROPIC_API_KEY` | | AI assessments. Paid once per VIN (~$0.25–0.75); a repeat request is refused with 409. **Omit it and the AI endpoints report `configured:false` and the UI hides the trigger** — nothing else breaks. |
+| `AI_MODEL` | | Default `claude-opus-5` |
+| `AI_EFFORT` | | `low`\|`medium`\|`high`\|`xhigh`\|`max`, default `high`. The damage pass always runs at `max`. |
+| `AI_MAX_IMAGES` | | Photos sent to the vision pass, default `8`. The main cost lever. |
 
 ### Non-secret env (set in the deployment manifests)
 

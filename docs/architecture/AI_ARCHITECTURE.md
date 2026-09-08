@@ -607,6 +607,101 @@ does not get adopted.
 
 ---
 
+## 15b. What is built today
+
+Shipped into the platform on 2026-09-07 — the sandbox prototype (`sandbox/vin_lab/`) is
+superseded and kept only as a reference. This is a slice of **M2 + M4 + M6** taken ahead of
+M0/M1: the rules live in the prompt rather than in a versioned ruleset, and the archive-derived
+doll criterion #3 is still uncomputable. Everything below is real code with a real cost.
+
+### Backend — `apps/backend/src/ai/`
+
+| File | Role |
+| --- | --- |
+| `schemas.ts` | zod structured-output schemas. No price field anywhere. |
+| `prompts.ts` | `PROMPT_VERSION`, the guarantee system prompt, the damage system prompt |
+| `profile.service.ts` | gathers all seven sources for a VIN, **including the CarFax text**; emits sorted-key JSON so the cache prefix is byte-stable |
+| `media.service.ts` | downloads and validates auction photos into base64 image blocks |
+| `claude.service.ts` | one `messages.stream(...).finalMessage()` per call, adaptive thinking, `cache_control` on the system prompt, most-specific-first error mapping |
+| `assessment.service.ts` | gather → guarantee → photos → damage, detached from the request, live `steps` written to the row |
+| `ai.controller.ts` | the five endpoints below |
+
+Streaming is not optional: at `effort: max` with eight photos the SDK refuses a non-streaming
+request that could exceed its ten-minute ceiling.
+
+Structured output is retried once. Constrained decoding should make the schema unbreakable, but
+a response occasionally fails validation anyway — and with one assessment per VIN, discarding a
+run for a transient parse miss is not recoverable. Only schema failures retry; auth errors, rate
+limits and refusals do not.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/ai/status` | `{ configured }` — lets the UI hide the trigger when no key is set |
+| `POST /api/ai/assess` | creates the row, returns immediately, work continues in the background. **Once per VIN** — see below. |
+| `GET /api/ai/assessments?vin=&limit=` | history, newest first |
+| `GET /api/ai/assessments/:id` | poll a run, or replay a stored one |
+| `GET /api/ai/latest/:vin` | newest completed assessment for a VIN |
+
+**CarFax is read.** `CarfaxService.textFor(vin)` extracts the stored PDF to plain text with
+`pdf-parse` and caches it on `carfax_reports.text`, so a report is converted once per VIN rather
+than once per assessment (~4k tokens, ~2¢ of input). The text goes into the guarantee prompt as
+its own block. This is M3 without MarkItDown: the sandbox used a Python library the NestJS
+backend cannot call, and a Node extractor produces the same text.
+
+Without it the model can only answer "unverified" for doll criteria 1 and 2, which are precisely
+the CarFax-derived ones — every assessment run before this led its `data_gaps` with exactly that
+complaint. Extraction failures degrade rather than fail: the prompt falls back to saying the text
+could not be read.
+
+`ai_assessments` exists as described in §12, minus `phase` (one row covers both phases) and
+`ruleset_version`/`taxonomy_version` (no ruleset yet). Rows are never updated after they finish.
+Each paid call is metered through `SettingsService` — `assertWithinCap('ai_assessment')` before,
+`recordSpend` after — so the existing monthly cap governs AI spend too.
+
+A run that fails halfway keeps what completed: a damage-pass failure leaves a valid guarantee
+verdict on the row, marked `status: 'error'`, and the UI still renders it.
+
+**A VIN is assessed once.** `POST /assess` resolves three ways:
+
+| Prior state for the VIN | Response |
+| --- | --- |
+| a run in flight | `200` with that run — a double-click or a reopened drawer rejoins it |
+| a `done` run, or an errored run that still reached a verdict | `409` — the decision exists; re-running would re-buy both passes |
+| nothing, or only attempts that produced no verdict | a new run starts |
+
+The service checks, and a partial unique index — `ux_ai_assessments_live_vin` on `(vin) WHERE
+status = 'running'` — makes it hold under concurrency, since a read-then-write cannot. A losing
+insert is caught on `23505` and answered with the winner's row rather than an error.
+
+There is deliberately **no force flag and no override in the UI**. Removing the row is the only
+way to re-assess a VIN, which is a superadmin database action and leaves an obvious trace. If
+`PROMPT_VERSION` changes and a bulk re-assessment is wanted, that is a migration, not a button.
+
+### Frontend — `apps/frontend/src/features/ai/`
+
+| File | Role |
+| --- | --- |
+| `labels.ts` | verdict vocabulary EN/KA, tone mapping, formatting |
+| `AiPanel.tsx` | the block in the vehicle drawer: trigger, live steps, standing verdict, earlier runs. The trigger disappears once a verdict exists. |
+| `AssessmentReport.tsx` | the decision report — same markup on screen and on paper |
+| `ReportModal.tsx` | full-bleed reading surface, portalled to `<body>`, "Export PDF" |
+| `AiAssessmentsPanel.tsx` | Admin → AI assessments: every run, what it decided, what it cost |
+
+PDF export is the browser's own print-to-PDF against a `@media print` sheet, so no PDF library
+enters the bundle. The print sheet forces the light palette — a dark-theme reader would
+otherwise export near-white text onto white paper.
+
+A run outlives the drawer: progress is a database row, so closing and reopening picks it back up.
+
+### Not yet built
+
+Sections 9 (ruleset/dashboard), 11 (review queue), 14 (backtest) and the `damage_taxonomy`,
+`rulesets`, `assessment_reviews`, `vehicle_outcomes` and `auction_appearances` tables. The
+guarantee rules currently live in `prompts.ts` under `PROMPT_VERSION`; moving them into a
+versioned ruleset is M1 and does not change the endpoints above.
+
+---
+
 ## 16. Open questions
 
 1. **Is `NORMAL WEAR` / `Normal Wear & Tear` a rejection or the doll trigger?** It is ~half the

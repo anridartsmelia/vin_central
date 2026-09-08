@@ -1,3 +1,8 @@
+> **Superseded — 2026-09-07.** This prototype validated the approach and is kept only as a
+> reference. The shipped implementation lives in `apps/backend/src/ai/` and
+> `apps/frontend/src/features/ai/`; see `docs/architecture/AI_ARCHITECTURE.md` §15b.
+> Nothing here runs in production and nothing depends on it.
+
 # vin-lab — AI sandbox
 
 Interactive harness for the AI phase: give it a VIN, it gathers every source
