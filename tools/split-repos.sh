@@ -18,7 +18,9 @@
 # Each app's .gitlab-ci.yml is already written for its folder being the repo
 # root, so no path rewriting is needed.
 #
-# Re-runnable: the output directory is recreated from scratch each time.
+# Re-runnable: the output directory is recreated from scratch each time, and
+# the synthesized deploy/docs commit uses a pinned date so re-splits produce
+# the same object and push as a fast-forward.
 set -euo pipefail
 
 OUT="${1:-}"
@@ -69,7 +71,13 @@ split_one() {
       cp -a "$SRC/$dir/." "$dest/$dir/"
     done
     git -C "$dest" add -A
-    git -C "$dest" commit -q -m "Add ${extras[*]} (shared deployment + documentation)
+    # Pinned dates: this commit is synthesized, so a fresh timestamp on every
+    # run makes a new object for identical content — which is what turned each
+    # re-split of the backend into a non-fast-forward push.
+    GIT_COMMITTER_DATE="2026-09-02T00:00:00+00:00" \
+    git -C "$dest" -c user.name="$(git config user.name)" \
+        -c user.email="$(git config user.email)" \
+        commit -q --date="2026-09-02T00:00:00+00:00" -m "Add ${extras[*]} (shared deployment + documentation)
 
 Kubernetes manifests reference all three service images, so they live with
 the backend rather than being duplicated across repositories."
