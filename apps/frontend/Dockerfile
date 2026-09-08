@@ -36,4 +36,4 @@ RUN chmod +x /docker-entrypoint.d/40-vin-config.sh
 # $request_uri and $uri are left alone.
 ENV NGINX_ENVSUBST_FILTER=^(BACKEND_UPSTREAM|NGINX_LOCAL_RESOLVERS)$
 
-EXPOSE 80
+EXPOSE 8080

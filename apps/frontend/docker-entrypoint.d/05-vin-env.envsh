@@ -32,6 +32,22 @@ fi
 # be empty — an empty value would produce `proxy_pass http://;` and nginx would
 # refuse to start.
 export API_BASE_URL="${API_BASE_URL:-/api}"
-export BACKEND_UPSTREAM="${BACKEND_UPSTREAM:-backend:3001}"
+export BACKEND_UPSTREAM="${BACKEND_UPSTREAM:-vincentralbackend-cai:8080}"
 
-echo "[vin-env] API_BASE_URL=${API_BASE_URL} BACKEND_UPSTREAM=${BACKEND_UPSTREAM}"
+# Same trap, second variable: the template's `resolver ${NGINX_LOCAL_RESOLVERS}`
+# becomes `resolver  valid=10s;` if this is unset, which nginx rejects with
+# "invalid number of arguments in resolver directive" and exits — the pod then
+# crash-loops and the ingress serves 503. Default it from the container's own
+# resolv.conf, which is the cluster DNS in Kubernetes and 127.0.0.11 in Docker.
+if [ -z "${NGINX_LOCAL_RESOLVERS:-}" ]; then
+    NGINX_LOCAL_RESOLVERS="$(
+        awk '/^nameserver/ {
+                 if ($2 ~ /:/) printf "[%s] ", $2;   # nginx needs IPv6 bracketed
+                 else printf "%s ", $2
+             }' /etc/resolv.conf 2>/dev/null
+    )"
+fi
+export NGINX_LOCAL_RESOLVERS="${NGINX_LOCAL_RESOLVERS:-127.0.0.11}"
+
+echo "[vin-env] API_BASE_URL=${API_BASE_URL} BACKEND_UPSTREAM=${BACKEND_UPSTREAM}" \
+     "NGINX_LOCAL_RESOLVERS=${NGINX_LOCAL_RESOLVERS}"

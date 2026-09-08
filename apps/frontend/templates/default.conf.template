@@ -3,7 +3,9 @@
 # NGINX_ENVSUBST_FILTER in the Dockerfile) so nginx's own $host, $remote_addr
 # and friends survive untouched.
 server {
-  listen 80;
+  # 8080, not 80: the shared cai Helm chart hardcodes containerPort,
+  # service.port and targetPort to 8080 and the pipeline never overrides them.
+  listen 8080;
   server_name _;
   root /usr/share/nginx/html;
   index index.html;
