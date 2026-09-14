@@ -172,7 +172,7 @@ kubectl -n vin-central create secret docker-registry gitlab-registry \
 
 | Key | `backend` | `backend-scheduler` | Meaning |
 | --- | --- | --- | --- |
-| `PORT` | `3001` | `3001` | **Must equal `APPLICATION_PORT` in this project's `.gitlab-ci.yml`** — that is what the shared template feeds the chart's `containerPort`/`targetPort`. It is `3001`. The Dockerfile's `EXPOSE 8080` is inert documentation inherited from the frontend template and binds nothing; do not follow it. |
+| `PORT` | `8080` | `8080` | **8080 — verified running.** The `cai` chart's `containerPort`/`targetPort` are 8080, which is also what the Dockerfile's `EXPOSE` says. Note the discrepancy: this project's `.gitlab-ci.yml` sets `APPLICATION_PORT: "3001"`, which looks authoritative and is not — the chart does not take the port from it. Do not "fix" PORT to 3001 on the strength of that variable; ask DevOps to drop or correct it instead. |
 | `DB_SYNC` | `false` | `false` | `true` lets TypeORM auto-create schema — **dev only** |
 | `DB_MIGRATE` | `false` | `true` | Applies pending migrations on boot. Exactly one writer. |
 | `SCHEDULER_ENABLED` | `false` | `true` | Gates all cron + restart-recovery work |
