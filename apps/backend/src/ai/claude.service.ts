@@ -4,9 +4,20 @@ import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import type { z } from 'zod';
 
-/** claude-opus-5 list price, USD per million tokens. */
-const PRICE_IN = 5.0;
-const PRICE_OUT = 25.0;
+/**
+ * List price, USD per million tokens (platform.claude.com/docs/en/about-claude/
+ * pricing, checked 2026-09-14). Unknown models fall back to the most expensive
+ * entry: over-reporting spend is recoverable, under-reporting it against a hard
+ * cap is not.
+ */
+const PRICES: Record<string, { in: number; out: number }> = {
+  'claude-opus-5': { in: 5.0, out: 25.0 },
+  'claude-sonnet-5': { in: 2.0, out: 10.0 },
+  'claude-haiku-4-5-20251001': { in: 1.0, out: 5.0 },
+};
+const priceFor = (model: string) =>
+  PRICES[model] ??
+  Object.values(PRICES).reduce((a, b) => (b.out > a.out ? b : a));
 
 export interface CallUsage {
   inputTokens: number;
@@ -72,7 +83,13 @@ export class ClaudeService {
     system: string,
     content: Anthropic.ContentBlockParam[],
     schema: T,
-    opts: { effort?: string; maxTokens?: number; attempts?: number } = {},
+    opts: {
+      effort?: string;
+      maxTokens?: number;
+      attempts?: number;
+      model?: string;
+      thinking?: boolean;
+    } = {},
   ): Promise<ParseResult<z.infer<T>>> {
     const attempts = Math.max(1, opts.attempts ?? 2);
     for (let attempt = 1; ; attempt++) {
@@ -103,17 +120,21 @@ export class ClaudeService {
     system: string,
     content: Anthropic.ContentBlockParam[],
     schema: T,
-    opts: { effort?: string; maxTokens?: number },
+    opts: { effort?: string; maxTokens?: number; model?: string; thinking?: boolean },
   ): Promise<ParseResult<z.infer<T>>> {
     const maxTokens = opts.maxTokens ?? 16000;
+    const model = opts.model ?? this.model;
     let response;
     try {
       response = await this.sdk.messages
         .stream({
-          model: this.model,
+          model,
           max_tokens: maxTokens,
           system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
-          thinking: { type: 'adaptive' },
+          // Off for mechanical work. Thinking tokens are billed as output, and
+          // on the translation pass they were most of an 11k-token response
+          // that had nothing to reason about.
+          ...(opts.thinking === false ? {} : { thinking: { type: 'adaptive' as const } }),
           output_config: {
             effort: (opts.effort ?? this.effort) as 'low' | 'medium' | 'high' | 'xhigh' | 'max',
             format: zodOutputFormat(schema),
@@ -146,16 +167,17 @@ export class ClaudeService {
     }
 
     const u = response.usage;
+    const price = priceFor(model);
     const usage: CallUsage = {
       inputTokens: u.input_tokens,
       outputTokens: u.output_tokens,
       cacheRead: u.cache_read_input_tokens ?? 0,
       costCents: Math.round(
-        ((u.input_tokens / 1e6) * PRICE_IN + (u.output_tokens / 1e6) * PRICE_OUT) * 100,
+        ((u.input_tokens / 1e6) * price.in + (u.output_tokens / 1e6) * price.out) * 100,
       ),
     };
     this.logger.log(
-      `${label}: ${u.input_tokens} in / ${u.output_tokens} out ` +
+      `${label} [${model}]: ${u.input_tokens} in / ${u.output_tokens} out ` +
         `(cache ${usage.cacheRead}) ≈ ${usage.costCents}¢`,
     );
     return { data: response.parsed_output as z.infer<T>, usage };

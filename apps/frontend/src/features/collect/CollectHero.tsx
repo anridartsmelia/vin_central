@@ -63,7 +63,10 @@ export function CollectHero({ onCollected }: { onCollected: (vin: string) => voi
       if (res.existing) {
         toast.ok(`${vehicleName(res.vehicle)} — already on file, shown from our database.`);
       } else if (res.accepted) {
-        toast.info(`${clean} queued — gathering in the background. Watch “Recent lookups”.`);
+        toast.info(
+          `${clean} queued — collecting API Auctions, NHTSA, CarFax and AutoHelperBot in ` +
+            `the background. Watch “Recent lookups”.`,
+        );
       } else {
         toast.info(`${clean} is already being gathered.`);
       }
@@ -81,7 +84,10 @@ export function CollectHero({ onCollected }: { onCollected: (vin: string) => voi
     <section className="hero">
       <p className="eyebrow">Copart · IAAI · myauto.ge</p>
       <h1>Look up a car</h1>
-      <p className="lead">Paste a VIN to see its history, specs and photos.</p>
+      <p className="lead">
+        Paste a VIN. Every source is collected — auction records, the NHTSA decode, CarFax and
+        AutoHelperBot — so the car is ready to assess.
+      </p>
 
       <div className="searchcard">
         <div className="searchrow">

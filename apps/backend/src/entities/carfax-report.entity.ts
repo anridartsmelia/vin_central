@@ -6,7 +6,15 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-/** A single CarFax report fetch (PDF stored on disk). Appended per fetch. */
+/**
+ * A single CarFax report fetch. Appended per fetch — including the ones that
+ * came back with nothing.
+ *
+ * A row is written whether or not a report exists, because "we asked CarFax and
+ * they have nothing for this VIN" and "nobody has ever asked" are different
+ * facts, and only the first one lets an AI assessment proceed honestly. Readers
+ * that want an actual report must filter on `status = 'Success'`.
+ */
 @Entity('carfax_reports')
 export class CarfaxReport {
   @PrimaryGeneratedColumn()
@@ -16,8 +24,13 @@ export class CarfaxReport {
   @Column({ type: 'varchar', length: 32 })
   vin!: string;
 
+  /** 'Success', or the reason the attempt produced no report. */
   @Column({ type: 'varchar', length: 32 })
   status!: string;
+
+  /** Why a non-Success attempt failed — shown to the reviewer, not the model. */
+  @Column({ type: 'text', nullable: true })
+  message!: string | null;
 
   @Column({ name: 'file_path', type: 'text', nullable: true })
   filePath!: string | null;

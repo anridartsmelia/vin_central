@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DOLL_CRITERIA } from './prompts';
 
 /**
  * Structured-output schemas. Every Claude call in the AI module returns one of
@@ -9,7 +10,11 @@ import { z } from 'zod';
 export const VERDICTS = ['REJECTED', 'ELIGIBLE', 'ELIGIBLE_DOLL_RISK'] as const;
 
 export const DollSignalSchema = z.object({
-  criterion: z.string().describe('Which of the five doll criteria this maps to'),
+  // The key is what we count, filter and correct against; the label is what a
+  // reviewer reads. v1 had only the label, which meant the same criterion was
+  // named three different ways across three runs.
+  criterion_key: z.enum(DOLL_CRITERIA),
+  criterion: z.string().describe('Short human label for this criterion'),
   triggered: z.boolean(),
   evidence: z.string().describe('The specific data supporting this, or why not'),
 });
@@ -27,8 +32,10 @@ export const GuaranteeSchema = z.object({
   data_gaps: z
     .array(z.string())
     .describe('What was missing and how it limits this assessment'),
+  // No reasoning_ka: v2 moved Georgian out to a separate translation pass, so
+  // this model stops spending output tokens (at assessment prices) on phrasing
+  // and the Georgian can be corrected without touching the decision record.
   reasoning_en: z.string(),
-  reasoning_ka: z.string().describe('The same explanation in Georgian'),
   recommended_action: z.string(),
 });
 export type GuaranteeAssessment = z.infer<typeof GuaranteeSchema>;
@@ -76,3 +83,55 @@ export const DamageSchema = z.object({
   assessment_note: z.string().describe('Caveats — photo quality, angles, blind spots'),
 });
 export type DamageAssessment = z.infer<typeof DamageSchema>;
+
+// --- translation ------------------------------------------------------------
+// A mirror of the two schemas above holding only the strings a reader sees.
+// Enums, numbers, confidences and photo indices are deliberately absent: they
+// are rendered from static dictionaries in the UI, which is both free and
+// consistent, and it removes any way for the translator to alter a value.
+//
+// Arrays here MUST stay index-aligned with the English. The service checks and
+// repairs alignment rather than trusting it — a shifted array would attach the
+// wrong Georgian sentence to the wrong finding, which is worse than no Georgian.
+
+export const GuaranteeTranslationSchema = z.object({
+  reason_codes: z.array(z.string()),
+  doll_signals: z.array(
+    z.object({
+      criterion: z.string(),
+      evidence: z.string(),
+    }),
+  ),
+  data_gaps: z.array(z.string()),
+  reasoning: z.string(),
+  recommended_action: z.string(),
+});
+export type GuaranteeTranslation = z.infer<typeof GuaranteeTranslationSchema>;
+
+export const DamageTranslationSchema = z.object({
+  views_covered: z.array(z.string()),
+  views_missing: z.array(z.string()),
+  findings: z.array(
+    z.object({
+      part: z.string(),
+      evidence: z.string(),
+    }),
+  ),
+  restoration_signs: z.array(
+    z.object({
+      sign: z.string(),
+      location: z.string(),
+      note: z.string(),
+    }),
+  ),
+  implied_parts: z.array(z.string()),
+  hidden_damage_note: z.string(),
+  overall_condition: z.string(),
+  assessment_note: z.string(),
+});
+export type DamageTranslation = z.infer<typeof DamageTranslationSchema>;
+
+export interface AssessmentTranslation {
+  guarantee?: GuaranteeTranslation;
+  damage?: DamageTranslation;
+}

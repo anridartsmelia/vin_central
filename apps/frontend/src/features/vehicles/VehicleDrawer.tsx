@@ -160,8 +160,9 @@ export function VehicleDrawer({ vin, onClose }: { vin: string; onClose: () => vo
             <h4><Refresh size={14} /> Run a check &amp; save</h4>
             <div className="actions">
               <button className="btn btn-primary" disabled={!!busy}
-                onClick={() => run('collect', 'Checking API Auctions + NHTSA', () => api.collectVin(vin, true))} title="Re-fetches every source, even if we already have the data">
-                {busy === 'collect' ? <><span className="spin" /> Checking…</> : 'Refresh from sources'}
+                onClick={() => run('collect', 'Collecting every source', () => api.collectVin(vin, true))}
+                title="API Auctions, NHTSA, CarFax and AutoHelperBot — re-fetched even if we already have the data. CarFax is billed per report.">
+                {busy === 'collect' ? <><span className="spin" /> Collecting…</> : 'Collect all sources'}
               </button>
               <button className="btn ghost" disabled={!!busy} onClick={runAutohelperbot}>
                 {busy === 'ahb' ? <><span className="spin" /> AutoHelperBot…</> : 'AutoHelperBot'}

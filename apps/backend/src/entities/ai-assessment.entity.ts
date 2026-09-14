@@ -76,6 +76,14 @@ export class AiAssessment {
   @Column({ name: 'prompt_version', type: 'varchar', length: 32, nullable: true })
   promptVersion!: string | null;
 
+  /**
+   * Fingerprint of the exact prompt text used, wrappers included. The version
+   * string is a promise a human has to keep; this is the fact. Two runs that
+   * disagree here were not asked the same question, whatever their version says.
+   */
+  @Column({ name: 'prompt_sha', type: 'varchar', length: 32, nullable: true })
+  promptSha!: string | null;
+
   @Column({ name: 'input_tokens', type: 'integer', default: 0 })
   inputTokens!: number;
 

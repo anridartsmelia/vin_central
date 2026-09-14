@@ -177,6 +177,8 @@ export interface AiStep {
   state: 'running' | 'done' | 'skipped';
 }
 export interface AiDollSignal {
+  /** Stable key, v2 onwards. Older rows only carry the free-text `criterion`. */
+  criterion_key?: string;
   criterion: string;
   triggered: boolean;
   evidence: string;
@@ -189,7 +191,8 @@ export interface AiGuarantee {
   doll_confidence: number;
   data_gaps: string[];
   reasoning_en: string;
-  reasoning_ka: string;
+  /** v1 only — v2 moved Georgian to the translation pass. */
+  reasoning_ka?: string;
   recommended_action: string;
 }
 export interface AiFinding {
@@ -218,6 +221,132 @@ export interface AiDamage {
   overall_condition: string;
   assessment_note: string;
 }
+// ---- assessment readiness ----
+export type RequiredSource = 'apiauctions' | 'nhtsa' | 'carfax' | 'autohelperbot';
+/** collected = we hold data · attempted = asked, nothing there · missing = never run. */
+export type SourceState = 'collected' | 'attempted' | 'missing';
+
+export interface SourceReadiness {
+  source: RequiredSource;
+  label: string;
+  state: SourceState;
+  detail: string;
+}
+export interface AiReadiness {
+  vin: string;
+  ready: boolean;
+  missing: RequiredSource[];
+  degraded: RequiredSource[];
+  sources: SourceReadiness[];
+}
+
+// ---- Georgian rendering ----
+export type Lang = 'en' | 'ka';
+
+export interface AiGuaranteeTranslation {
+  reason_codes: string[];
+  doll_signals: { criterion: string; evidence: string }[];
+  data_gaps: string[];
+  reasoning: string;
+  recommended_action: string;
+}
+export interface AiDamageTranslation {
+  views_covered: string[];
+  views_missing: string[];
+  findings: { part: string; evidence: string }[];
+  restoration_signs: { sign: string; location: string; note: string }[];
+  implied_parts: string[];
+  hidden_damage_note: string;
+  overall_condition: string;
+  assessment_note: string;
+}
+export interface AiTranslation {
+  id: number;
+  assessmentId: number;
+  lang: string;
+  status: 'running' | 'done' | 'error';
+  payload: { guarantee?: AiGuaranteeTranslation; damage?: AiDamageTranslation } | null;
+  warnings: string[];
+  model: string | null;
+  costCents: number;
+  error: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+// ---- reviewer feedback ----
+export type FeedbackVerdict = 'correct' | 'incorrect' | 'missing' | 'retracted';
+export type FeedbackDefect =
+  | 'unsupported' | 'wrong_part' | 'wrong_severity' | 'wrong_criterion'
+  | 'source_actually_held' | 'hallucinated' | 'too_vague'
+  | 'bad_translation' | 'other';
+
+export interface AiFeedbackMark {
+  id: number;
+  targetPath: string;
+  sectionKey: string;
+  targetKind: 'section' | 'item';
+  verdict: FeedbackVerdict;
+  defect: FeedbackDefect | null;
+  comment: string | null;
+  lang: string;
+  origin: 'explicit' | 'affirmed';
+  reviewerEmail: string;
+  reviewerRole: string | null;
+  createdAt: string;
+}
+
+export interface AiReview {
+  id: number;
+  assessmentId: number;
+  reviewerEmail: string;
+  reviewerRole: string | null;
+  status: 'draft' | 'submitted';
+  sectionsReviewed: string[];
+  note: string | null;
+  correctedVerdict: string | null;
+  submittedAt: string | null;
+}
+
+export interface AiFeedbackState {
+  assessmentId: number;
+  marks: AiFeedbackMark[];
+  mine: AiFeedbackMark[];
+  reviews: AiReview[];
+  myReview: AiReview | null;
+  summary: {
+    bySection: Record<
+      string,
+      { correct: number; incorrect: number; missing: number; comments: number }
+    >;
+    total: number;
+    corrections: number;
+  };
+}
+
+/** Raw counts from /ai/feedback/stats. Snake_case: these come from SQL. */
+export interface AiFeedbackStats {
+  bySection: { section_key: string; verdict: string; origin: string; n: number }[];
+  byDefect: { defect: string; n: number }[];
+  reviewers: {
+    reviewer_email: string; reviewer_role: string | null;
+    marks: number; incorrect: number; missing: number;
+  }[];
+  assessments: number;
+  reviewed: number;
+  submitted: number;
+  explicit_marks: number;
+  comments: number;
+}
+
+export interface AiMarkInput {
+  targetPath: string;
+  verdict: FeedbackVerdict;
+  defect?: FeedbackDefect | null;
+  comment?: string | null;
+  lang?: Lang;
+}
+
 export interface AiAssessment {
   id: number;
   vin: string;
@@ -233,6 +362,7 @@ export interface AiAssessment {
   coverage: string | null;
   model: string | null;
   promptVersion: string | null;
+  promptSha?: string | null;
   inputTokens: number;
   outputTokens: number;
   costCents: number;

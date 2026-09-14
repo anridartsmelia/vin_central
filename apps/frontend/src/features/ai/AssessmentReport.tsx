@@ -1,126 +1,198 @@
 import { useState } from 'react';
-import type { AiAssessment, AiFinding } from '../../api/types';
+import type { AiAssessment, AiTranslation } from '../../api/types';
 import { Lightbox } from '../../ui/Lightbox';
 import { Warn } from '../../ui/icons';
+import { ItemMark, SectionMark, useFeedback } from './Feedback';
 import {
-  SEVERITY_TONE, VERDICT_EN, VERDICT_KA, VERDICT_TONE, cents, humanCode, pct, stamp,
+  SEVERITY_TONE, VERDICT_TONE, cents, pct, stamp, t, verdictLabel,
 } from './labels';
+import { SECTION_PATH, type ReportView } from './view';
 
 /**
  * The decision report itself — the same markup on screen and on paper.
  * Print styling lives in `@media print`, so "Export PDF" is the browser's own
  * print-to-PDF rather than a bundled PDF library.
+ *
+ * Every block renders, including the empty ones. That is not cosmetic: a
+ * section that disappears when its array is empty gives a reviewer nowhere to
+ * say "it found no restoration signs and this car is obviously resprayed" —
+ * which is the single most valuable correction the system can collect. An
+ * absent finding needs a heading as much as a present one does.
  */
-export function AssessmentReport({ a }: { a: AiAssessment }) {
+export function AssessmentReport({
+  a,
+  view,
+  translation,
+}: {
+  a: AiAssessment;
+  view: ReportView;
+  translation?: AiTranslation | null;
+}) {
   const [lightbox, setLightbox] = useState<number | null>(null);
-  const g = a.guarantee;
-  const d = a.damage;
-  const photos = a.photoUrls ?? [];
+  const fb = useFeedback();
+  const reviewing = !!fb?.reviewing;
+  const { lang, guarantee: g, damage: d, photos } = view;
+  const L = (k: Parameters<typeof t>[0]) => t(k, lang);
 
   return (
-    <div className="ai-report">
+    <div className={`ai-report ${lang === 'ka' ? 'ka' : ''} ${reviewing ? 'reviewing' : ''}`}>
       {a.error && (
         <div className="ai-callout bad">
           <Warn size={15} />
-          <div><b>The run did not finish.</b><div>{a.error}</div></div>
+          <div><b>{L('runFailed')}</b><div>{a.error}</div></div>
         </div>
       )}
+
+      {reviewing && <p className="ai-review-intro">{L('reviewIntro')}</p>}
 
       {/* ---- verdict ---- */}
-      {g && a.verdict && (
-        <div className={`ai-verdict ${VERDICT_TONE[a.verdict]}`}>
-          <div className="ai-verdict-main">
-            <span className="ai-verdict-code">{a.verdict.replace(/_/g, ' ')}</span>
-            <h2>{VERDICT_EN[a.verdict]}</h2>
-            <p className="ai-ka">{VERDICT_KA[a.verdict]}</p>
+      {g && (
+        <>
+          <div className={`ai-verdict ${VERDICT_TONE[g.verdict]}`}>
+            <div className="ai-verdict-main">
+              <span className="ai-verdict-code">{g.verdict.replace(/_/g, ' ')}</span>
+              <h2>{verdictLabel(g.verdict, lang)}</h2>
+              {/* The other language, always: the desk and the analyst read the
+                  same sheet and must not have to agree on one first. */}
+              <p className={lang === 'ka' ? 'ai-alt' : 'ai-ka'}>
+                {verdictLabel(g.verdict, lang === 'ka' ? 'en' : 'ka')}
+              </p>
+            </div>
+            <div className="ai-doll">
+              <span className="ai-doll-lbl">{L('dollConfidence')}</span>
+              <span className="ai-doll-val">{pct(g.dollConfidence)}</span>
+              <span className="ai-meter">
+                <span
+                  className="ai-meter-fill"
+                  style={{ width: `${Math.round(g.dollConfidence * 100)}%` }}
+                />
+              </span>
+            </div>
           </div>
-          <div className="ai-doll">
-            <span className="ai-doll-lbl">Doll confidence</span>
-            <span className="ai-doll-val">{pct(g.doll_confidence)}</span>
-            <span className="ai-meter">
-              <span className="ai-meter-fill" style={{ width: `${Math.round(g.doll_confidence * 100)}%` }} />
-            </span>
-          </div>
-        </div>
+          <SectionMark path={SECTION_PATH.verdict} />
+        </>
       )}
 
-      {g && g.reason_codes.length > 0 && (
-        <div className="ai-codes">
-          {g.reason_codes.map((c) => (
-            <span className="ai-code" key={c} title={c}>{humanCode(c)}</span>
-          ))}
-        </div>
+      {/* ---- reason codes ---- */}
+      {g && (
+        <Section title={L('reasonCodes')} path={SECTION_PATH.reason_codes} omittable>
+          {g.reasonCodes.length === 0 ? (
+            <Empty>{L('emptyReasonCodes')}</Empty>
+          ) : (
+            <div className="ai-codes">
+              {g.reasonCodes.map((c) => (
+                <span className="ai-code" key={c.path} title={c.code}>
+                  {c.label}
+                  <ItemMark path={c.path} />
+                </span>
+              ))}
+            </div>
+          )}
+        </Section>
       )}
 
       {/* ---- recommended action ---- */}
-      {g?.recommended_action && (
-        <section className="ai-sec">
-          <h3>Recommended action</h3>
-          <div className="ai-callout"><div>{g.recommended_action}</div></div>
-        </section>
+      {g && (
+        <Section title={L('recommendedAction')} path={SECTION_PATH.recommended_action}>
+          <div className="ai-callout">
+            <div>{g.recommendedAction || <span className="muted">—</span>}</div>
+          </div>
+        </Section>
       )}
 
       {/* ---- doll criteria ---- */}
-      {g && g.doll_signals.length > 0 && (
-        <section className="ai-sec">
-          <h3>Doll criteria <span className="muted">· {g.doll_signals.filter((s) => s.triggered).length} of {g.doll_signals.length} triggered</span></h3>
-          <div className="ai-tablewrap">
-            <table className="mtable ai-table">
-              <colgroup>
-                <col style={{ width: 34 }} /><col style={{ width: '26%' }} /><col />
-              </colgroup>
-              <thead><tr><th /><th>Criterion</th><th>Evidence</th></tr></thead>
-              <tbody>
-                {g.doll_signals.map((s, i) => (
-                  <tr key={i} className={s.triggered ? 'flagged' : ''}>
-                    <td className="ai-flag">{s.triggered ? '▲' : '·'}</td>
-                    <td>{s.criterion}</td>
-                    <td className="muted">{s.evidence}</td>
+      {g && (
+        <Section
+          title={L('dollCriteria')}
+          path={SECTION_PATH.doll_signals}
+          omittable
+          note={
+            g.dollSignals.length
+              ? `${g.dollSignals.filter((s) => s.triggered).length} / ${g.dollSignals.length} ${L('triggeredOf')}`
+              : undefined
+          }
+        >
+          {g.dollSignals.length === 0 ? (
+            <Empty>{L('emptyDollSignals')}</Empty>
+          ) : (
+            <div className="ai-tablewrap">
+              <table className="mtable ai-table">
+                <colgroup>
+                  <col style={{ width: 34 }} />
+                  <col style={{ width: '26%' }} />
+                  <col />
+                  {reviewing && <col style={{ width: 62 }} />}
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th />
+                    <th>{L('criterion')}</th>
+                    <th>{L('evidence')}</th>
+                    {reviewing && <th />}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+                </thead>
+                <tbody>
+                  {g.dollSignals.map((s) => (
+                    <tr key={s.path} className={s.triggered ? 'flagged' : ''}>
+                      <td className="ai-flag">{s.triggered ? '▲' : '·'}</td>
+                      <td title={s.key}>{s.label}</td>
+                      <td className="muted">{s.evidence}</td>
+                      {reviewing && <td><ItemMark path={s.path} /></td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Section>
       )}
 
       {/* ---- reasoning ---- */}
       {g && (
-        <section className="ai-sec">
-          <h3>Reasoning</h3>
-          {g.reasoning_en.split(/\n\n+/).map((p, i) => <p key={i} className="ai-para">{p}</p>)}
-          {g.reasoning_ka && (
-            <div className="ai-ka-block">
-              {g.reasoning_ka.split(/\n\n+/).map((p, i) => <p key={i}>{p}</p>)}
-            </div>
-          )}
-        </section>
+        <Section title={L('reasoning')} path={SECTION_PATH.reasoning}>
+          {g.reasoning
+            ? g.reasoning.split(/\n\n+/).map((p, i) => <p key={i} className="ai-para">{p}</p>)
+            : <Empty>—</Empty>}
+        </Section>
       )}
 
       {/* ---- gaps ---- */}
-      {g && g.data_gaps.length > 0 && (
-        <section className="ai-sec">
-          <h3>What we could not verify</h3>
-          <div className="ai-callout warn">
-            <Warn size={15} />
-            <ul className="ai-list">{g.data_gaps.map((x, i) => <li key={i}>{x}</li>)}</ul>
-          </div>
-        </section>
+      {g && (
+        <Section title={L('dataGaps')} path={SECTION_PATH.data_gaps} omittable>
+          {g.dataGaps.length === 0 ? (
+            <Empty>{L('emptyDataGaps')}</Empty>
+          ) : (
+            <div className="ai-callout warn">
+              <Warn size={15} />
+              <ul className="ai-list">
+                {g.dataGaps.map((x) => (
+                  <li key={x.path}>
+                    {x.text}
+                    <ItemMark path={x.path} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Section>
       )}
 
       {/* ---- damage ---- */}
-      {d && (
+      {!d ? (
+        <Section title={L('damageFindings')} path={SECTION_PATH.findings} omittable>
+          <Empty>{L('emptyDamage')}</Empty>
+        </Section>
+      ) : (
         <>
-          <section className="ai-sec">
-            <h3>
-              Damage findings <span className="muted">· {d.findings.length}</span>
-              <span className={`ai-risk ${SEVERITY_TONE[d.hidden_damage_risk] ?? 'warn'}`}>
-                hidden-damage risk: {d.hidden_damage_risk}
-              </span>
-            </h3>
-            {d.overall_condition && <p className="ai-para muted">{d.overall_condition}</p>}
+          <Section
+            title={L('damageFindings')}
+            path={SECTION_PATH.findings}
+            omittable
+            note={`${d.findings.length}`}
+          >
+            {d.overallCondition && <p className="ai-para muted">{d.overallCondition}</p>}
             {d.findings.length === 0 ? (
-              <p className="muted ai-para">No visible damage identified in the supplied photographs.</p>
+              <Empty>{L('emptyFindings')}</Empty>
             ) : (
               <div className="ai-tablewrap">
                 <table className="mtable ai-table">
@@ -130,103 +202,157 @@ export function AssessmentReport({ a }: { a: AiAssessment }) {
                     <col style={{ width: '15%' }} /><col style={{ width: '11%' }} />
                     <col style={{ width: '11%' }} /><col style={{ width: '11%' }} />
                     <col style={{ width: '7%' }} /><col /><col style={{ width: 68 }} />
+                    {reviewing && <col style={{ width: 62 }} />}
                   </colgroup>
                   <thead>
                     <tr>
-                      <th>Part</th><th>Damage</th><th>Severity</th><th>Operation</th>
-                      <th>Conf.</th><th>Evidence</th><th>Photo</th>
+                      <th>{L('part')}</th><th>{L('damage')}</th><th>{L('severity')}</th>
+                      <th>{L('operation')}</th><th>{L('confidence')}</th>
+                      <th>{L('evidence')}</th><th>{L('photo')}</th>
+                      {reviewing && <th />}
                     </tr>
                   </thead>
                   <tbody>
-                    {d.findings.map((f: AiFinding, i) => (
-                      <tr key={i}>
-                        <td><b title={f.part}>{humanCode(f.part)}</b></td>
-                        <td>{humanCode(f.damage)}</td>
-                        <td><span className={`ai-sev ${SEVERITY_TONE[f.severity] ?? ''}`}>{f.severity}</span></td>
-                        <td><span className="ai-op">{f.operation}</span></td>
+                    {d.findings.map((f) => (
+                      <tr key={f.path}>
+                        <td><b title={f.part}>{f.partLabel}</b></td>
+                        <td>{f.damageLabel}</td>
+                        <td>
+                          <span className={`ai-sev ${SEVERITY_TONE[f.severity] ?? ''}`}>
+                            {f.severityLabel}
+                          </span>
+                        </td>
+                        <td><span className="ai-op">{f.operationLabel}</span></td>
                         <td className="mono">{pct(f.confidence)}</td>
                         <td className="muted">{f.evidence}</td>
                         <td>
-                          {photos[f.photo_index] ? (
-                            <img className="ai-thumb" src={photos[f.photo_index]} alt={`Photo ${f.photo_index}`}
-                              loading="lazy" onClick={() => setLightbox(f.photo_index)} />
-                          ) : <span className="muted mono">#{f.photo_index}</span>}
+                          {photos[f.photoIndex] ? (
+                            <img
+                              className="ai-thumb"
+                              src={photos[f.photoIndex]}
+                              alt={`${L('photo')} ${f.photoIndex}`}
+                              loading="lazy"
+                              onClick={() => setLightbox(f.photoIndex)}
+                            />
+                          ) : (
+                            <span className="muted mono">#{f.photoIndex}</span>
+                          )}
                         </td>
+                        {reviewing && <td><ItemMark path={f.path} /></td>}
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
-            {d.hidden_damage_note && <p className="ai-para muted">{d.hidden_damage_note}</p>}
-          </section>
+          </Section>
 
-          {d.restoration_signs.length > 0 && (
-            <section className="ai-sec">
-              <h3>Signs of prior repair <span className="muted">· feeds the doll assessment</span></h3>
+          {/* Hidden damage is judged separately from the findings: the list can
+              be right and the inference from it wrong. */}
+          <Section title={L('hiddenDamage')} path={SECTION_PATH.hidden_damage}>
+            <p className="ai-para">
+              <span className={`ai-risk ${SEVERITY_TONE[d.hiddenDamageRisk] ?? 'warn'}`}>
+                {L('hiddenDamageRisk')}: {d.hiddenDamageRiskLabel}
+              </span>
+            </p>
+            {d.hiddenDamageNote && <p className="ai-para muted">{d.hiddenDamageNote}</p>}
+          </Section>
+
+          <Section
+            title={L('restorationSigns')}
+            path={SECTION_PATH.restoration_signs}
+            omittable
+            note={L('feedsDoll')}
+          >
+            {d.restorationSigns.length === 0 ? (
+              <Empty>{L('emptyRestoration')}</Empty>
+            ) : (
               <div className="ai-tablewrap">
                 <table className="mtable ai-table">
                   <colgroup>
                     <col style={{ width: '22%' }} /><col style={{ width: '20%' }} />
                     <col style={{ width: '7%' }} /><col />
+                    {reviewing && <col style={{ width: 62 }} />}
                   </colgroup>
-                  <thead><tr><th>Sign</th><th>Location</th><th>Conf.</th><th>Note</th></tr></thead>
+                  <thead>
+                    <tr>
+                      <th>{L('sign')}</th><th>{L('location')}</th>
+                      <th>{L('confidence')}</th><th>{L('note')}</th>
+                      {reviewing && <th />}
+                    </tr>
+                  </thead>
                   <tbody>
-                    {d.restoration_signs.map((s, i) => (
-                      <tr key={i}>
+                    {d.restorationSigns.map((s) => (
+                      <tr key={s.path}>
                         <td><b>{s.sign}</b></td>
                         <td>{s.location}</td>
                         <td className="mono">{pct(s.confidence)}</td>
                         <td className="muted">{s.note}</td>
+                        {reviewing && <td><ItemMark path={s.path} /></td>}
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            </section>
-          )}
+            )}
+          </Section>
 
-          {d.implied_parts.length > 0 && (
-            <section className="ai-sec">
-              <h3>Parts implied but not visible</h3>
-              <div className="ai-codes">
-                {d.implied_parts.map((p, i) => <span className="ai-code" key={i} title={p}>{humanCode(p)}</span>)}
-              </div>
-              <p className="ai-para muted">
-                Listed as parts, not prices — a derivation table turns these into line items.
-              </p>
-            </section>
-          )}
+          <Section title={L('impliedParts')} path={SECTION_PATH.implied_parts} omittable>
+            {d.impliedParts.length === 0 ? (
+              <Empty>{L('emptyImplied')}</Empty>
+            ) : (
+              <>
+                <div className="ai-codes">
+                  {d.impliedParts.map((p) => (
+                    <span className="ai-code" key={p.path} title={p.code}>
+                      {p.label}
+                      <ItemMark path={p.path} />
+                    </span>
+                  ))}
+                </div>
+                <p className="ai-para muted">{L('impliedPartsNote')}</p>
+              </>
+            )}
+          </Section>
 
-          <section className="ai-sec">
-            <h3>Photo coverage <span className="muted">· {photos.length} analysed</span></h3>
+          <Section
+            title={L('photoCoverage')}
+            path={SECTION_PATH.coverage}
+            omittable
+            note={`${photos.length} ${L('analysed')}`}
+          >
             <dl className="facts">
               <div style={{ display: 'contents' }}>
-                <dt>Views covered</dt><dd>{d.views_covered.join(', ') || '—'}</dd>
+                <dt>{L('viewsCovered')}</dt>
+                <dd>{d.viewsCovered.join(', ') || '—'}</dd>
               </div>
               <div style={{ display: 'contents' }}>
-                <dt>Views missing</dt>
-                <dd className={d.views_missing.length ? 'ai-missing' : ''}>{d.views_missing.join(', ') || 'none'}</dd>
+                <dt>{L('viewsMissing')}</dt>
+                <dd className={d.viewsMissing.length ? 'ai-missing' : ''}>
+                  {d.viewsMissing.join(', ') || L('none')}
+                </dd>
               </div>
             </dl>
-            {photos.length > 0 && (
+            {photos.length === 0 ? (
+              <Empty>{L('emptyPhotos')}</Empty>
+            ) : (
               <div className="ai-shots">
                 {photos.map((src, i) => (
                   <figure key={i} onClick={() => setLightbox(i)}>
-                    <img src={src} alt={`Vehicle photo ${i}`} loading="lazy" />
+                    <img src={src} alt={`${L('photo')} ${i}`} loading="lazy" />
                     <figcaption>#{i}</figcaption>
                   </figure>
                 ))}
               </div>
             )}
-            {d.assessment_note && <p className="ai-para muted">{d.assessment_note}</p>}
-          </section>
+            {d.assessmentNote && <p className="ai-para muted">{d.assessmentNote}</p>}
+          </Section>
         </>
       )}
 
       {/* ---- audit trail ---- */}
       <section className="ai-sec ai-audit">
-        <h3>How this was produced</h3>
+        <h3>{L('audit')}</h3>
         {a.steps.length > 0 && (
           <ol className="ai-steps">
             {a.steps.map((s, i) => (
@@ -239,20 +365,37 @@ export function AssessmentReport({ a }: { a: AiAssessment }) {
           </ol>
         )}
         <dl className="facts">
-          <div style={{ display: 'contents' }}><dt>Sources</dt><dd>{a.coverage || '—'}</dd></div>
-          <div style={{ display: 'contents' }}><dt>Model</dt><dd>{a.model || '—'}</dd></div>
-          <div style={{ display: 'contents' }}><dt>Ruleset</dt><dd>{a.promptVersion || '—'}</dd></div>
-          <div style={{ display: 'contents' }}>
-            <dt>Tokens</dt>
-            <dd>{a.inputTokens.toLocaleString()} in / {a.outputTokens.toLocaleString()} out</dd>
-          </div>
-          <div style={{ display: 'contents' }}><dt>Cost</dt><dd>{cents(a.costCents)}</dd></div>
-          <div style={{ display: 'contents' }}><dt>Requested by</dt><dd>{a.requestedBy || '—'}</dd></div>
-          <div style={{ display: 'contents' }}><dt>Finished</dt><dd>{stamp(a.finishedAt)}</dd></div>
+          <Fact k={L('sources')} v={a.coverage || '—'} />
+          <Fact k={L('model')} v={a.model || '—'} />
+          <Fact
+            k={L('ruleset')}
+            v={a.promptVersion ? `${a.promptVersion}${a.promptSha ? ` · ${a.promptSha}` : ''}` : '—'}
+          />
+          <Fact
+            k={L('tokens')}
+            v={`${a.inputTokens.toLocaleString()} in / ${a.outputTokens.toLocaleString()} out`}
+          />
+          <Fact k={L('cost')} v={cents(a.costCents)} />
+          {translation && (
+            <Fact
+              k={L('translation')}
+              v={
+                translation.status === 'done'
+                  ? `${translation.model ?? '—'} · ${cents(translation.costCents)}`
+                  : (translation.error ?? translation.status)
+              }
+            />
+          )}
+          <Fact k={L('requestedBy')} v={a.requestedBy || '—'} />
+          <Fact k={L('finished')} v={stamp(a.finishedAt)} />
         </dl>
+        {/* No "all correct" here: this block says what the machine did, not what
+            the car is. It still takes corrections — "coverage says no CarFax and
+            we hold one" is a collection bug worth more than a prompt tweak. */}
+        <SectionMark path={SECTION_PATH.audit} affirmable={false} />
         <p className="ai-para muted ai-disclaimer">
-          Assessment #{a.id} · machine-generated from the data held on {stamp(a.createdAt)}.
-          It is decision support, not the decision: a human reviewer signs off.
+          #{a.id} · {L('disclaimer')} {stamp(a.createdAt)}. {L('disclaimerTail')}
+          {view.translated && <> · {t('machineTranslated', lang)}</>}
         </p>
       </section>
 
@@ -262,3 +405,57 @@ export function AssessmentReport({ a }: { a: AiAssessment }) {
     </div>
   );
 }
+
+/** A report block: heading, optional aside, and its own feedback control. */
+function Section({
+  title,
+  path,
+  note,
+  omittable,
+  children,
+}: {
+  title: string;
+  path: string;
+  note?: string;
+  omittable?: boolean;
+  children: React.ReactNode;
+}) {
+  const fb = useFeedback();
+  const counts = fb?.state?.summary.bySection[sectionKeyOf(path)];
+  const corrections = (counts?.incorrect ?? 0) + (counts?.missing ?? 0);
+  return (
+    <section className="ai-sec">
+      <h3>
+        {title}
+        {note && <span className="muted"> · {note}</span>}
+        {corrections > 0 && !fb?.reviewing && (
+          <span className="ai-fbadge" title={`${corrections} correction(s) from reviewers`}>
+            {corrections}
+          </span>
+        )}
+      </h3>
+      <SectionMark path={path} omittable={omittable} />
+      {children}
+    </section>
+  );
+}
+
+/**
+ * Section key from its path — the backend keys summaries by key, the report
+ * addresses by pointer, and this is the one place the two meet.
+ */
+const KEY_BY_PATH = Object.fromEntries(
+  Object.entries(SECTION_PATH).map(([k, v]) => [v, k]),
+) as Record<string, string>;
+const sectionKeyOf = (path: string) => KEY_BY_PATH[path] ?? path;
+
+const Empty = ({ children }: { children: React.ReactNode }) => (
+  <p className="ai-para ai-empty">{children}</p>
+);
+
+const Fact = ({ k, v }: { k: string; v: string }) => (
+  <div style={{ display: 'contents' }}>
+    <dt>{k}</dt>
+    <dd>{v}</dd>
+  </div>
+);

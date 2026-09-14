@@ -119,9 +119,26 @@ export class CarfaxService {
       await this.runs.finish(run, 'success', `report saved (${buffer.length} bytes)`);
       return { vin, status: 'Success', cached: false, bytes: buffer.length };
     } catch (err: any) {
-      await this.runs.finish(run, 'error', err?.message ?? String(err));
+      const message = err?.message ?? String(err);
+      // Record the attempt. Without a row there is no way to tell a VIN CarFax
+      // has nothing for from a VIN nobody has looked up — and the AI gate has
+      // to be able to tell those apart, or it blocks on data that will never
+      // exist. `status` is deliberately not 'Success', so every reader that
+      // wants an actual report still ignores this row.
+      await this.reports.save(
+        this.reports.create({ vin, status: classify(message), message, filePath: null }),
+      );
+      await this.runs.finish(run, 'error', message);
       throw err;
     }
+  }
+
+  /** True once CarFax has been asked about this VIN, whatever the answer. */
+  async attempted(vinRaw: string): Promise<CarfaxReport | null> {
+    return this.reports.findOne({
+      where: { vin: vinRaw.trim().toUpperCase() },
+      order: { fetchedAt: 'DESC' },
+    });
   }
 
   /**
@@ -162,13 +179,34 @@ export class CarfaxService {
     return Buffer.concat(chunks);
   }
 
-  /** Open the stored PDF for streaming, or throw 404. */
+  /**
+   * Open the stored PDF for streaming, or throw 404.
+   *
+   * Filters on Success rather than taking the newest row: failed attempts are
+   * now persisted too, and a later failure must not hide a report we hold.
+   */
   async pdfStream(vinRaw: string): Promise<Readable> {
     const vin = vinRaw.trim().toUpperCase();
-    const row = await this.reports.findOne({ where: { vin }, order: { fetchedAt: 'DESC' } });
+    const row = await this.reports.findOne({
+      where: { vin, status: 'Success' },
+      order: { fetchedAt: 'DESC' },
+    });
     if (!row?.filePath) {
       throw new NotFoundException(`No CarFax PDF stored for VIN ${vin}`);
     }
     return this.storage.getStream(row.filePath);
   }
+}
+
+/**
+ * A short status for a failed attempt. 'NotFound' is the one worth separating:
+ * CarFax genuinely holds nothing for plenty of VINs, and that is an answer, not
+ * an outage — the assessment can proceed and say so.
+ */
+function classify(message: string): string {
+  if (/status: Failed/i.test(message)) return 'NotFound';
+  if (/Timed out/i.test(message)) return 'Timeout';
+  if (/not configured|login failed/i.test(message)) return 'NotConfigured';
+  if (/spend cap/i.test(message)) return 'CapReached';
+  return 'Error';
 }

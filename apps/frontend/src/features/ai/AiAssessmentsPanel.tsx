@@ -1,8 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api/client';
-import type { AiAssessment, AiVerdict } from '../../api/types';
+import type { AiAssessment, AiFeedbackStats, AiVerdict, FeedbackDefect } from '../../api/types';
+import { useToast } from '../../ui/Toast';
 import { ReportModal } from './ReportModal';
-import { VERDICT_EN, VERDICT_TONE, cents, stamp } from './labels';
+import { FEEDBACK_DEFECT, VERDICT_EN, VERDICT_TONE, cents, stamp } from './labels';
+
+/**
+ * Below this many reviewed assessments, any pass rate you compute is dominated
+ * by sampling noise — at n=7 the interval on a rate spans roughly forty points.
+ * So the panel reports counts and says plainly when a rate would be worthless.
+ */
+const RATE_FLOOR = 30;
 
 type Filter = 'all' | AiVerdict;
 
@@ -18,8 +26,28 @@ export function AiAssessmentsPanel({ onSelectVin }: { onSelectVin: (vin: string)
   const [rows, setRows] = useState<AiAssessment[] | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<AiAssessment | null>(null);
+  const [fb, setFb] = useState<AiFeedbackStats | null>(null);
+  const toast = useToast();
 
   useEffect(() => { api.aiHistory(undefined, 200).then(setRows).catch(() => setRows([])); }, []);
+  // Admin-only route; a non-admin viewing this panel simply gets no block.
+  useEffect(() => { api.aiFeedbackStats().then(setFb).catch(() => setFb(null)); }, []);
+
+  async function exportFeedback() {
+    try {
+      const data = await api.aiFeedbackExport(5000);
+      const url = URL.createObjectURL(
+        new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
+      );
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `assessment-feedback-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.err('Could not export the feedback.');
+    }
+  }
 
   const all = rows ?? [];
   const shown = useMemo(
@@ -40,6 +68,48 @@ export function AiAssessmentsPanel({ onSelectVin }: { onSelectVin: (vin: string)
           <span className="kpi-lbl">average per run</span>
         </div>
       </div>
+
+      {fb && (
+        <div className="card" style={{ padding: 16, marginBottom: 14 }}>
+          <div className="ai-fbhead">
+            <h4 style={{ margin: 0 }}>Reviewer feedback</h4>
+            <button className="btn ghost fb-sm" onClick={exportFeedback}>Export JSON</button>
+          </div>
+          <div className="kpis" style={{ marginTop: 12 }}>
+            <div className="kpi">
+              <span className="kpi-val">{fb.reviewed} / {fb.assessments}</span>
+              <span className="kpi-lbl">reviewed</span>
+            </div>
+            <div className="kpi">
+              <span className="kpi-val">{fb.submitted}</span><span className="kpi-lbl">signed off</span>
+            </div>
+            <div className="kpi">
+              <span className="kpi-val">{fb.explicit_marks}</span>
+              <span className="kpi-lbl">marks a human made</span>
+            </div>
+            <div className="kpi">
+              <span className="kpi-val">{fb.comments}</span><span className="kpi-lbl">comments</span>
+            </div>
+          </div>
+          {fb.byDefect.length > 0 && (
+            <div className="ai-codes" style={{ marginTop: 12 }}>
+              {fb.byDefect.map((d) => (
+                <span className="ai-code" key={d.defect}>
+                  {FEEDBACK_DEFECT[d.defect as FeedbackDefect]?.[0] ?? d.defect} · {d.n}
+                </span>
+              ))}
+            </div>
+          )}
+          <p className="muted" style={{ margin: '12px 0 0', fontSize: 12, lineHeight: 1.5 }}>
+            {fb.reviewed < RATE_FLOOR
+              ? `Counts only. Below about ${RATE_FLOOR} reviewed assessments a pass rate is ` +
+                'mostly sampling noise, so none is shown — the useful work at this size is ' +
+                'reading the comments, not plotting them.'
+              : 'Group by section or defect in the export to see where the model is wrong ' +
+                'most often.'}
+          </p>
+        </div>
+      )}
 
       <div className="chips-row" style={{ marginBottom: 14 }}>
         {FILTERS.map((f) => (

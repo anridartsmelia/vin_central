@@ -11,5 +11,6 @@ import { AutohelperbotController } from './autohelperbot.controller';
   imports: [TypeOrmModule.forFeature([AutohelperbotRecord]), RunsModule, ProvenanceModule, WorkersModule],
   providers: [AutohelperbotService],
   controllers: [AutohelperbotController],
+  exports: [AutohelperbotService],
 })
 export class AutohelperbotModule {}

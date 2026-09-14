@@ -8,9 +8,13 @@
      --bad   failed                   --live  in flight (never the brand color)
    ============================================================ */
 :root {
-  --font-ui: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Barlow Condensed', 'Arial Narrow', var(--font-ui);
+  /* 'Noto Sans Georgian' sits in every stack: IBM Plex and Barlow have no
+     Georgian coverage, and per-glyph fallback means one Georgian word inside
+     an English button picks up a real face instead of an OS guess. */
+  --font-ui: 'IBM Plex Sans', 'Noto Sans Georgian', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Barlow Condensed', 'Noto Sans Georgian', 'Arial Narrow', var(--font-ui);
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-ka: 'Noto Sans Georgian', var(--font-ui);
 
   --bg: #eef0f2;
   --card: #ffffff;
@@ -954,10 +958,14 @@ h1, h2, .brandname {
 /* ---------- reason / part codes ---------- */
 .ai-codes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .ai-code {
+  display: inline-flex; align-items: center; gap: 2px;
   font-family: var(--font-mono); font-size: 11px; letter-spacing: .04em;
   padding: 3px 9px; border-radius: 4px; background: var(--bg);
   border: 1px solid var(--line); color: var(--ink-soft);
 }
+/* These chips hold translated prose in Georgian, not a code — mono has no
+   Georgian coverage and the tracking is wrong for the script. */
+.ai-report.ka .ai-code { font-family: var(--font-ka); font-size: 12px; letter-spacing: 0; }
 
 /* ---------- callouts ---------- */
 .ai-callout {
@@ -1131,6 +1139,128 @@ h1, h2, .brandname {
 .ai-audit .ai-steps { margin-top: 0; }
 .ai-disclaimer { margin-top: 14px; font-size: 12px; max-width: none; }
 
+
+/* ---------- dual language ---------- */
+/* Georgian sets looser than Latin at the same size: the glyphs are taller and
+   have no ascender/descender rhythm to lean on. */
+.ai-report.ka { font-family: var(--font-ka); line-height: 1.6; }
+.ai-report.ka .mono { font-family: var(--font-mono); }
+.ai-alt { margin: 4px 0 0; font-size: 13px; color: var(--ink-soft); }
+.ai-verdict .ai-alt { font-size: 15px; }
+
+.ai-langsw {
+  display: inline-flex; align-items: center; gap: 2px; flex: none;
+  padding: 2px 6px 2px 8px; border: 1px solid var(--line); border-radius: var(--r-sm);
+  color: var(--ink-faint);
+}
+.ai-langsw button {
+  border: none; background: none; cursor: pointer; color: var(--ink-soft);
+  font: 600 12px/1 var(--font-ui); padding: 5px 7px; border-radius: 4px;
+}
+.ai-langsw button:hover { color: var(--ink); }
+.ai-langsw button.on { background: var(--ink); color: var(--card); }
+
+.ai-transbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap; padding: 9px 22px; font-size: 12.5px;
+  background: var(--live-wash); color: var(--live);
+  border-bottom: 1px solid var(--line);
+}
+
+/* ---------- empty states ----------
+   A block that renders nothing when its array is empty leaves a reviewer no
+   way to say "this should not be empty". Every block renders. */
+.ai-empty { color: var(--ink-faint); font-style: italic; }
+
+/* ---------- reviewer feedback ---------- */
+.ai-review-intro {
+  margin: 0 0 16px; padding: 10px 12px; font-size: 12.5px; line-height: 1.5;
+  background: var(--brand-wash); color: var(--brand-ink); border-radius: var(--r-sm);
+}
+.ai-fbadge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 18px; height: 18px; padding: 0 5px; margin-left: 8px;
+  border-radius: 9px; background: var(--warn-wash); color: var(--warn);
+  font: 600 11px/1 var(--font-mono); vertical-align: middle;
+}
+
+.fb { position: relative; }
+.fb-section { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -2px 0 10px; }
+.fb-btn {
+  display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+  padding: 4px 9px; border-radius: var(--r-sm); font: 600 11.5px/1.4 var(--font-ui);
+  background: var(--card); border: 1px solid var(--line); color: var(--ink-soft);
+}
+.fb-btn:hover:not(:disabled) { border-color: var(--line-strong); color: var(--ink); }
+.fb-btn:disabled { opacity: .5; cursor: default; }
+.fb-btn.good.on { background: var(--good-wash); border-color: var(--good); color: var(--good); }
+.fb-btn.bad.on  { background: var(--bad-wash);  border-color: var(--bad);  color: var(--bad); }
+.fb-btn.warn.on { background: var(--warn-wash); border-color: var(--warn); color: var(--warn); }
+
+.fb-item { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; vertical-align: middle; }
+.fb-dot {
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  width: 20px; height: 20px; padding: 0; border-radius: 4px;
+  background: transparent; border: 1px solid var(--line); color: var(--ink-faint);
+}
+.fb-dot:hover:not(:disabled) { border-color: var(--line-strong); color: var(--ink); }
+.fb-dot:disabled { opacity: .5; cursor: default; }
+.fb-dot.good.on { background: var(--good); border-color: var(--good); color: #fff; }
+.fb-dot.bad.on  { background: var(--bad);  border-color: var(--bad);  color: #fff; }
+/* Expanded from a section-level "all correct" — nobody read this row, so it
+   must not look like they did. */
+.fb-dot.good.soft { background: var(--good-wash); border-color: var(--good-wash); color: var(--good); }
+.fb-hascomment { color: var(--ink-faint); display: inline-flex; align-items: center; }
+.fb-others {
+  font: 500 11px/1 var(--font-mono); color: var(--ink-faint);
+  padding: 3px 6px; border-radius: 4px; background: var(--bg);
+}
+
+/* Portalled to <body> and fixed: it opens inside two scroll containers
+   (.ai-tablewrap, .ai-modal-body), either of which would clip it. */
+.fb-panel {
+  position: fixed; z-index: 220; width: min(340px, 78vw);
+  padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--r);
+  background: var(--card); box-shadow: var(--shadow-md); text-align: left;
+}
+.fb-panel-lbl {
+  font: 600 10.5px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase;
+  color: var(--ink-faint); margin-bottom: 7px;
+}
+.fb-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 9px; }
+.fb-chip {
+  cursor: pointer; padding: 4px 8px; border-radius: 999px; font: 500 11.5px/1.3 var(--font-ui);
+  background: var(--bg); border: 1px solid transparent; color: var(--ink-soft);
+}
+.fb-chip:hover { border-color: var(--line-strong); }
+.fb-chip.on { background: var(--ink); color: var(--card); }
+.fb-text {
+  width: 100%; resize: vertical; padding: 8px 9px; font: 400 13px/1.5 var(--font-ui);
+  color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+}
+.fb-text:focus { outline: none; border-color: var(--brand); }
+.fb-panel-actions { display: flex; gap: 6px; margin-top: 9px; }
+.fb-sm { padding: 5px 11px !important; font-size: 12px !important; }
+
+/* ---------- review sign-off ---------- */
+.ai-reviewfoot { border-top: 2px solid var(--line-strong); padding-top: 18px; }
+.ai-reviewfoot h3 { display: flex; align-items: center; gap: 8px; }
+.ai-rf-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 12.5px; }
+.ai-rf-row.col { flex-direction: column; align-items: stretch; gap: 5px; }
+.ai-rf-row > span { color: var(--ink-soft); font-weight: 600; }
+.ai-rf-row select, .ai-rf-row textarea {
+  font: 400 13px/1.5 var(--font-ui); color: var(--ink); background: var(--card);
+  border: 1px solid var(--line); border-radius: var(--r-sm); padding: 7px 9px;
+}
+.ai-rf-row textarea { resize: vertical; }
+.ai-rf-others { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 10px; }
+.ai-rf-other {
+  display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 12.5px;
+  border-top: 1px solid var(--line);
+}
+.ai-rf-other:first-of-type { border-top: none; }
+
 /* ---------- print / save-as-PDF ----------
    The report is the page: chrome, navigation and the drawer behind it are
    dropped so the browser's own PDF export produces the deliverable. */
@@ -1164,6 +1294,9 @@ h1, h2, .brandname {
   body:has(.ai-modal) .ai-modal-scrim,
   body:has(.ai-modal) .ai-modal-tools,
   body:has(.ai-modal) .lb { display: none !important; }
+  /* Review controls are a screen affordance. The printed sheet is the record of
+     the decision, not of who checked it. */
+  .fb, .fb-panel, .ai-review-intro, .ai-reviewfoot, .ai-transbar { display: none !important; }
   .ai-modal {
     position: static; inset: auto; width: 100%; max-width: none;
     border: none; border-radius: 0; box-shadow: none; overflow: visible;
@@ -1181,3 +1314,30 @@ h1, h2, .brandname {
   .ai-shots figure { break-inside: avoid; }
   a[href]::after { content: none; }
 }
+
+.ai-fbhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* ---------- assessment readiness ----------
+   Four sources, one line each. `attempted` is amber rather than red: CarFax
+   having no report is an answer, not a fault, and it does not block the run. */
+.ai-ready { margin: 10px 0 0; }
+.ai-ready ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.ai-ready li {
+  display: grid; grid-template-columns: 16px auto 1fr; align-items: center; gap: 8px;
+  padding: 5px 0; font-size: 12.5px; border-top: 1px solid var(--line);
+}
+.ai-ready li:first-child { border-top: none; }
+.ai-ready-mark {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; border-radius: 4px; font: 700 11px/1 var(--font-mono);
+}
+.ai-ready li.good .ai-ready-mark { background: var(--good-wash); color: var(--good); }
+.ai-ready li.warn .ai-ready-mark { background: var(--warn-wash); color: var(--warn); }
+.ai-ready li.bad  .ai-ready-mark { background: var(--bad-wash);  color: var(--bad); }
+.ai-ready li.bad b { color: var(--bad); }
+.ai-ready li .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-ready-note {
+  margin: 9px 0 0; padding: 8px 10px; font-size: 12.5px; line-height: 1.5;
+  background: var(--bad-wash); color: var(--bad); border-radius: var(--r-sm);
+}
+.ai-ready-note .linkbtn { color: inherit; text-decoration: underline; }

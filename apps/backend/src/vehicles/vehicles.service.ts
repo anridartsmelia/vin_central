@@ -75,7 +75,9 @@ export class VehiclesService {
             iaai: await this.iaai.countBy({ vin: v.vin }),
             apiauctions: !!apiRec,
             nhtsa: (await this.nhtsa.countBy({ vin: v.vin })) > 0,
-            carfax: (await this.carfax.countBy({ vin: v.vin })) > 0,
+            // Success only: failed attempts are persisted now, and the list
+            // flag means "we hold a report", not "we asked".
+            carfax: (await this.carfax.countBy({ vin: v.vin, status: 'Success' })) > 0,
             autohelperbot: !!ahbRec,
           },
         };
@@ -96,7 +98,11 @@ export class VehiclesService {
         this.iaai.find({ where: { vin }, order: { importedAt: 'DESC' } }),
         this.apiauctions.findOne({ where: { vin }, order: { fetchedAt: 'DESC' } }),
         this.nhtsa.findOne({ where: { vin }, order: { fetchedAt: 'DESC' } }),
-        this.carfax.findOne({ where: { vin }, order: { fetchedAt: 'DESC' } }),
+        // Prefer a real report; fall back to the newest attempt so the drawer
+        // can show why there isn't one.
+        this.carfax
+          .findOne({ where: { vin, status: 'Success' }, order: { fetchedAt: 'DESC' } })
+          .then((hit) => hit ?? this.carfax.findOne({ where: { vin }, order: { fetchedAt: 'DESC' } })),
         this.ahb.findOne({ where: { vin }, order: { fetchedAt: 'DESC' } }),
       ]);
     return { vehicle, attributes, copartLots, iaaiLots, apiAuctions, nhtsa, carfax, autohelperbot };

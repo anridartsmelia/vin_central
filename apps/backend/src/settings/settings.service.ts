@@ -8,9 +8,13 @@ import { SpendEvent } from '../entities/spend-event.entity';
 export const UNIT_COST_CENTS: Record<string, number> = {
   apiauctions: 1, // $0.01 / request
   carfax: 100,    // ~$1.00 / report (adjust to your contract)
-  // Claude usage is metered per call; the real cost is recorded on the
-  // assessment row. This is the cap-check unit, ~$0.30 per call.
+  // Claude usage is metered per call, so these are the *estimates* used to
+  // decide whether a call may start. What gets booked afterwards is the real
+  // measured cost — callers pass it to recordSpend — because a flat 30c per
+  // call made the cap notional: two passes on a photo-heavy lot cost more than
+  // that, and a translation costs a fraction of it.
   ai_assessment: 30,
+  ai_translation: 15,
 };
 
 export interface SpendCap {
@@ -136,9 +140,18 @@ export class SettingsService {
     }
   }
 
-  /** Record a paid call after it succeeds. */
-  async recordSpend(source: string, vin?: string) {
-    const costCents = UNIT_COST_CENTS[source] ?? 0;
+  /**
+   * Record a paid call after it succeeds.
+   *
+   * `actualCents` is what the call really cost, where the caller can measure it
+   * (every Claude call can). Without it the flat unit estimate is booked, which
+   * is all an unmetered source like CarFax can offer.
+   */
+  async recordSpend(source: string, vin?: string, actualCents?: number) {
+    const costCents =
+      typeof actualCents === 'number' && Number.isFinite(actualCents) && actualCents >= 0
+        ? Math.round(actualCents)
+        : (UNIT_COST_CENTS[source] ?? 0);
     if (!costCents) return;
     await this.spend.save(this.spend.create({ source, vin: vin ?? null, costCents }));
   }

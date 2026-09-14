@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '../../api/client';
-import type { AiAssessment } from '../../api/types';
+import type { AiAssessment, AiReadiness, SourceState } from '../../api/types';
 import { useToast } from '../../ui/Toast';
-import { Spark, Doc, Warn } from '../../ui/icons';
+import { Spark, Doc, Warn, Check } from '../../ui/icons';
 import { ReportModal } from './ReportModal';
 import { VERDICT_EN, VERDICT_KA, VERDICT_TONE, cents, humanCode, pct, stamp } from './labels';
 
@@ -23,8 +23,17 @@ export function AiPanel({ vin }: { vin: string }) {
   const [rows, setRows] = useState<AiAssessment[] | null>(null);
   const [open, setOpen] = useState<AiAssessment | null>(null);
   const [starting, setStarting] = useState(false);
+  const [ready, setReady] = useState<AiReadiness | null>(null);
 
   useEffect(() => { probeStatus().then((s) => setConfigured(s.configured)); }, []);
+
+  // Per VIN, not cached: a collection run finishing should unblock the trigger
+  // without a page reload, so this is refetched whenever the drawer reopens.
+  const loadReadiness = useCallback(
+    () => api.aiReadiness(vin).then(setReady).catch(() => setReady(null)),
+    [vin],
+  );
+  useEffect(() => { setReady(null); loadReadiness(); }, [loadReadiness]);
 
   const load = useCallback(
     () => api.aiHistory(vin).then(setRows).catch(() => setRows([])),
@@ -34,6 +43,10 @@ export function AiPanel({ vin }: { vin: string }) {
 
   const current = rows?.[0] ?? null;
   const running = current?.status === 'running';
+  // An assessment is bought once and never re-run, so it must not be spent on a
+  // VIN nobody finished collecting. The backend refuses either way; disabling
+  // the button is so nobody has to discover that by clicking it.
+  const blocked = !!ready && !ready.ready;
   // A damage failure still leaves a valid guarantee verdict on the row — show it
   // rather than hiding a decision we already paid for.
   const readable = !!current && !running && !!current.guarantee;
@@ -99,15 +112,26 @@ export function AiPanel({ vin }: { vin: string }) {
         <p className="muted ai-intro">
           Reads every source we hold for this VIN, decides guarantee eligibility against the
           doll criteria, then reads the auction photographs for damage and signs of prior repair.
-          A VIN is assessed <b>once</b> — the verdict is kept as the record of the decision.
+          A VIN is assessed <b>once</b> — the verdict is kept as the record of the decision,
+          so every source has to have been collected before it runs.
         </p>
       )}
+
+      {ready && !settled && <SourceChecklist ready={ready} onRecheck={loadReadiness} />}
 
       <div className="actions">
         {!settled && (
           <button
             className="btn btn-primary"
-            disabled={starting || running || configured === null}
+            disabled={starting || running || configured === null || blocked}
+            title={
+              blocked
+                ? `Collect ${ready?.sources
+                    .filter((s) => s.state === 'missing')
+                    .map((s) => s.label)
+                    .join(', ')} first.`
+                : undefined
+            }
             onClick={start}
           >
             {running ? <><span className="spin" /> Assessing…</>
@@ -192,6 +216,54 @@ export function AiPanel({ vin }: { vin: string }) {
       )}
 
       {open && <ReportModal a={open} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+const STATE_TONE: Record<SourceState, string> = {
+  collected: 'good',
+  attempted: 'warn',
+  missing: 'bad',
+};
+
+/**
+ * What has and has not been collected for this VIN.
+ *
+ * `attempted` is deliberately not a failure: CarFax has no report for plenty of
+ * VINs and AutoHelperBot needs a worker on the office VPN. Both are answers the
+ * report can state honestly, so they inform the reader without blocking the
+ * run — only a source nobody has run does that.
+ */
+function SourceChecklist({
+  ready,
+  onRecheck,
+}: {
+  ready: AiReadiness;
+  onRecheck: () => void;
+}) {
+  return (
+    <div className={`ai-ready ${ready.ready ? '' : 'blocked'}`}>
+      <ul>
+        {ready.sources.map((s) => (
+          <li key={s.source} className={STATE_TONE[s.state]}>
+            <span className="ai-ready-mark">
+              {s.state === 'collected' ? <Check size={12} /> : s.state === 'attempted' ? '!' : '·'}
+            </span>
+            <b>{s.label}</b>
+            <span className="muted">{s.detail}</span>
+          </li>
+        ))}
+      </ul>
+      {!ready.ready && (
+        <p className="ai-ready-note">
+          Not collected yet:{' '}
+          <b>
+            {ready.sources.filter((s) => s.state === 'missing').map((s) => s.label).join(', ')}
+          </b>
+          . Run a full collection for this VIN, then{' '}
+          <button className="linkbtn" onClick={onRecheck}>check again</button>.
+        </p>
+      )}
     </div>
   );
 }

@@ -695,10 +695,242 @@ A run outlives the drawer: progress is a database row, so closing and reopening 
 
 ### Not yet built
 
-Sections 9 (ruleset/dashboard), 11 (review queue), 14 (backtest) and the `damage_taxonomy`,
-`rulesets`, `assessment_reviews`, `vehicle_outcomes` and `auction_appearances` tables. The
-guarantee rules currently live in `prompts.ts` under `PROMPT_VERSION`; moving them into a
-versioned ruleset is M1 and does not change the endpoints above.
+Sections 9 (ruleset/dashboard), 14 (backtest) and the `damage_taxonomy`, `rulesets`,
+`vehicle_outcomes` and `auction_appearances` tables. The guarantee rules currently live in
+`prompts.ts` under `PROMPT_VERSION`; moving them into a versioned ruleset is M1 and does not
+change the endpoints above.
+
+---
+
+## 15c. Dual language, and reviewer feedback (Phase 1)
+
+Shipped 2026-09-14 as `PROMPT_VERSION = 'v2'`. Two features, one release, because they answer
+the same question: *how does what a human knows get back into the model?*
+
+### Georgian: generate English, then translate
+
+v1 asked the assessment model for `reasoning_ka` inline. v2 removes that field and adds a third
+pass. The English report is produced first; a separate call renders it into Georgian and stores
+the result in **`ai_translations`**, keyed `(assessment_id, lang)`.
+
+Three reasons this is a separate artifact rather than more `_ka` fields:
+
+1. **Cost.** Georgian prose was being generated at assessment prices, on a call already running
+   at high effort with eight photos. The translation pass runs at `AI_TRANSLATE_EFFORT` (`low`)
+   with no images and no extended thinking, and on its own model.
+2. **It can be redone.** A poor translation is re-run for about 13c. Re-running an assessment
+   is refused by design (§15b), and it must stay refused — but correcting a *rendering* is not
+   revising a *decision*, and the two must not share a row.
+3. **Feedback stays attributable.** A reviewer saying "the Georgian is clumsy" and a reviewer
+   saying "the finding is wrong" are different claims. Separate artifacts, and a `lang` column
+   on every feedback row, keep them apart.
+
+Only the model's own prose is translated. Every closed vocabulary — verdicts, severities,
+operations, damage types, the five doll criteria, and all interface chrome — is a static pair in
+`apps/frontend/src/features/ai/labels.ts`: free, instant, and identical on every report. Feeding
+an enum through a translator only creates a way for two reports to word the same value
+differently.
+
+**Array alignment is enforced, not trusted.** Translated arrays are matched to the English by
+position, so a translator that merged two findings would attach the wrong Georgian sentence to
+the wrong row — and the reader would never know. `translation.service.ts` checks every array's
+length against the English, falls back to the English for any element that is short, and records
+what it repaired in `ai_translations.warnings`.
+
+`@fontsource/noto-sans-georgian` (Georgian subsets only) now sits in `--font-ui` and
+`--font-display`. IBM Plex and Barlow have no Georgian coverage; without it every Georgian glyph
+fell through to whatever the operating system happened to have.
+
+### Feedback: correct / incorrect / missing
+
+Not like/dislike. A thumb records satisfaction, and an expert can be dissatisfied with a correct
+`REJECTED` verdict or pleased by a confident wrong one — six months later there is no way to
+tell which a thumb meant. `correct` / `incorrect` / `missing` (`სწორია / არასწორია / აკლია`) are
+claims about the world, and only those are usable later.
+
+**Addressing.** Every mark is stored against an RFC 6901 JSON pointer into the assessment
+payload — `/damage/findings/3` — never "the fourth row of the damage table". Index addressing is
+safe precisely because assessment rows are immutable. The vocabulary lives in
+`ai/report-sections.ts` and is served at `GET /api/ai/feedback/sections`, so the UI never
+hard-codes a pointer.
+
+The **client sends an address, never a value.** The server resolves the pointer against the
+stored row and freezes the result into `target_value`. That is what makes each row
+self-describing years later, and what lets a different addressing scheme be derived from these
+rows without a backfill.
+
+**Two granularities.** A section-level "all correct" is one click and expands server-side into
+one `origin='affirmed'` row per item; per-item dissent is `origin='explicit'` and wins whichever
+order the two were clicked in. Section-only marks are unattributable; item-only marks never get
+filled in. The `origin` column keeps the weaker evidence labelled as such.
+
+**Every block renders, including the empty ones.** Previously a section vanished when its array
+was empty, which left a reviewer nowhere to say *"it found no restoration signs and this car is
+obviously resprayed"* — the single most valuable correction the system can collect. An absent
+finding needs a heading as much as a present one.
+
+**Append-only.** Changing your mind writes another row; the current state is the newest row per
+`(assessment, target, reviewer)`, resolved with `DISTINCT ON`. Nothing is updated, nothing is
+deleted, and `retracted` is a verdict rather than a `DELETE`. Withdrawal fans out over the items
+exactly as affirmation does — un-ticking "all correct" retracts the labels it created, minus any
+item the reviewer judged themselves. Without that, a reviewer who changed their mind would leave
+behind per-item labels they had explicitly taken back, and Phase 2 would train on them.
+
+**Deliberately absent:** adjudication, contested state, conflict resolution. Three people share
+an office. Every design that added arbitration also had to exclude disputed items from the
+training set — which discards exactly the cases worth learning from. Two reviewers who disagree
+get two rows, shown side by side. A comment is never required either: gating the highest-value
+sentiment behind writing a sentence between auction lots is how a feedback system ends up
+holding nothing but approvals.
+
+| Table | Purpose |
+| --- | --- |
+| `ai_translations` | one Georgian rendering per assessment, re-runnable |
+| `assessment_feedback` | append-only marks, pointer-addressed, value frozen at write time |
+| `assessment_reviews` | one envelope per reviewer per assessment: sign-off, overall note, and `corrected_verdict` |
+
+`assessment_reviews.corrected_verdict` is the highest-value column in the schema and the cheapest
+to fill: everywhere else a human grades an answer, and there they give one.
+
+**Measured, on a sixteen-finding report (assessment #7):**
+
+| | Opus 5 | Sonnet 5 |
+| --- | --- | --- |
+| Input / output tokens | 6,844 / 11,539 | 6,844 / 11,987 |
+| Cost | 32c | **13c** |
+| Wall clock | 7m 55s | 6m 05s |
+
+The token count is what it is: Georgian tokenizes at roughly two to three times English for the
+same text, and the report is large. Disabling extended thinking changed the output length by
+under 5% — it was never the driver. **The only lever is the model**, so the default is
+`claude-sonnet-5`, whose Georgian a reader could not distinguish from Opus's. That is also why
+translation is **detached from the assessment run**: six minutes would have roughly doubled a
+run the user is watching, to produce a rendering they may not switch to. The row is marked done
+first, and the report modal polls for the Georgian and offers a button.
+
+Both models mishandled `UPPER_SNAKE_CASE` part codes in the first cut — Opus handed
+`FRONT_BUMPER_COVER` back untranslated, Sonnet rendered the "cover" as ღილაკი (a button). That is
+an input problem, not a translation problem: the code is now expanded to "front bumper cover"
+before it is sent, and the handful of terms that still came out wrong are pinned in a `GLOSSARY`
+constant in `prompts.ts`. **That glossary is where a `bad_translation` mark should land** — one
+line, no model change, applies to every report from then on.
+
+### Supporting changes
+
+- **`ai_assessments.prompt_sha`** — a fingerprint of every word sent to the *assessment*,
+  wrappers included. `PROMPT_VERSION` is a promise a human has to remember to keep; this is the
+  fact. The per-call wrappers moved out of `assessment.service.ts` into `prompts.ts` so the
+  fingerprint actually covers them. The translation prompt is fingerprinted **separately**
+  (`TRANSLATE_SHA`, stored on `ai_translations.prompt_sha`): folding it in meant that editing the
+  Georgian glossary changed the fingerprint of every future assessment, so two runs asked a
+  byte-identical question would have looked like they had not been.
+- **The doll criteria are an enum** (`DOLL_CRITERIA`). v1 let the model name them freely, so the
+  same criterion arrived as "Criterion 4", "Dealer selling at insurance auction" and "no damage
+  noted / dealer seller" across three runs. The key is ours, so the Georgian label is a lookup
+  rather than a call.
+- **`recordSpend` books the measured cost.** It was booking a flat 30c per call regardless: two
+  passes on a photo-heavy lot cost more than that and a translation costs a fraction of it, which
+  made the monthly cap notional.
+
+### New endpoints
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/ai/assessments/:id/translation?lang=ka` | the Georgian rendering, or null |
+| `POST /api/ai/assessments/:id/translation` | produce it, or `?force=true` to redo it |
+| `GET /api/ai/feedback/sections` | the addressing vocabulary |
+| `GET /api/ai/assessments/:id/feedback` | every mark on one report, plus my own review |
+| `POST /api/ai/assessments/:id/feedback` | record one mark |
+| `POST /api/ai/assessments/:id/review` | overall note, corrected verdict, sign-off |
+| `GET /api/ai/feedback/export` | flat rows for a Phase 2 pass (admin) |
+| `GET /api/ai/feedback/stats` | collection progress (admin) |
+
+Comments export **verbatim, Georgian included**. The reviewer's own words are the evidence; a
+paraphrase would be the thing we then acted on.
+
+### Phase 2 is not built, on purpose
+
+Phase 2 is *using* this data, and at single-digit assessment counts almost nothing works: the
+interval on any pass rate spans roughly forty points. What is worth building first needs no
+labels at all — a deterministic conformance grader (no price token anywhere in the output, every
+`photo_index` in range, all five doll criteria present, `reasoning_ka` actually in Georgian
+script). After that, error analysis into a prompt edit, which pays off from the first defect.
+
+Fine-tuning, RLHF and retrieved few-shot are **not worth building at this volume** and are not
+planned. Two things do block the loop and should be built before the corpus grows:
+
+1. **`replay(vin, prompt_version)`** writing to a separate table, invisible to `latestFor()` by
+   construction. Without it a prompt fix can never be tested against the cars that have feedback.
+   Note that `thinking: adaptive` has no seed, so measure the noise floor between two identical
+   replays before reading anything into a diff, and compare verdicts and reason codes rather than
+   prose.
+2. **Photo archiving.** `media.service.ts` keeps only URLs, and the report renders `<img>`
+   straight off the auction CDN — so a printed guarantee loses its images once the lot ages off,
+   and no replay is possible. Downscaling to 1024px on the way into object storage is worth
+   60-80% of the vision tokens as well (§13). Blocked on the Copart/IAAI terms of service.
+
+Most corrections are not prompt bugs, and routing matters more than volume: repeated part
+renames belong in `damage_taxonomy` (which works at n=3), verdict corrections on flood/burn/
+mileage belong in the M1 ruleset (dry-runnable at zero API cost), and `source_actually_held`
+is a collection bug a prompt change would paper over.
+
+---
+
+## 15d. Collection is a precondition, not a suggestion
+
+Shipped 2026-09-14, alongside 15c.
+
+### A VIN search collects every per-VIN source
+
+`collectVin` used to run two sources — API Auctions and NHTSA — leaving CarFax and
+AutoHelperBot as buttons somebody had to remember to press. A search now orchestrates all four,
+so each gets a `gathering_jobs` row with retries, a dead-letter path and a place in the VIN's
+canonical status. Copart, IAAI and myauto are deliberately absent: those arrive by bulk import or
+a scheduled scrape, not by asking about one VIN.
+
+Two of the four are not simple API calls, and both needed handling:
+
+- **CarFax** polls for up to ~200 seconds and bills per report, so it runs with `retries: 0` —
+  retrying a timeout buys the same report twice. It also **records failed attempts** now (status
+  `NotFound` / `Timeout` / `CapReached` / `Error` plus a `message`), because "CarFax has nothing
+  for this VIN" and "nobody ever asked" are different facts and the gate below has to tell them
+  apart. Every reader that wants an actual report filters on `status = 'Success'` — three call
+  sites were changed to do so, or a failed attempt would have masked a report we hold.
+- **AutoHelperBot** is scraped by the off-cluster worker fleet, so the task enqueues and then
+  **waits** for the worker job to finish (bounded, `AHB_WAIT_MS`). Without the wait the source
+  would be marked succeeded the instant the job was *queued*, and a VIN whose worker never ran
+  would look fully collected. "No worker online" now surfaces as a failed source and a `partial`
+  VIN status.
+
+> **Cost.** A brand-new VIN now costs about **$1.01** to collect (CarFax ~$1.00 + API Auctions
+> $0.01) instead of a cent. Against the default $100 monthly cap that is roughly 99 new VINs a
+> month, after which `assertWithinCap` starts refusing CarFax and the source is recorded as
+> `CapReached`. Already-collected sources are skipped, so re-searching a VIN is free.
+
+### An assessment requires all four
+
+`AiReadinessService` gates `POST /api/ai/assess`, and `GET /api/ai/readiness/:vin` gives the UI
+the same answer so the trigger can be disabled with a reason rather than failing on click.
+
+The rule is **"was the source asked"**, not "did it return data":
+
+| State | Meaning | Blocks? |
+| --- | --- | --- |
+| `collected` | asked, and we hold data | no |
+| `attempted` | asked, and the answer was nothing | no |
+| `missing` | never asked | **yes** |
+
+That distinction is the whole design. CarFax genuinely has no report for plenty of VINs and
+AutoHelperBot fails whenever no worker is on the office VPN; both are answers the report can
+state honestly in `data_gaps`, and neither should block a decision forever. Requiring *data*
+rather than an *attempt* would have made those VINs permanently unassessable.
+
+Why gate at all: an assessment is bought once per VIN and never re-run (§15b). Spending it on a
+VIN somebody only half looked up permanently records a decision made on data we could trivially
+have had — and the model has no way to know what it was not shown.
+
+The vehicle drawer renders the four sources as a checklist with each source's actual outcome, so
+a blocked assessment says exactly what is missing instead of just being greyed out.
 
 ---
 

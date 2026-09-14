@@ -2,7 +2,8 @@ import { API_BASE_URL } from '../config';
 import type {
   AuthUser, CollectNewResult, CollectResult, MyautoAnalytics, MyautoListing, MyautoStats,
   MyLookup, Role, RunRow, UserRow, VehicleDetail, VehicleList, WorkerJobRow,
-  AiAssessment,
+  AiAssessment, AiFeedbackState, AiFeedbackStats, AiMarkInput, AiReadiness,
+  AiTranslation, Lang,
 } from './types';
 
 /** Friendly error with the backend's message extracted. */
@@ -203,6 +204,34 @@ export const api = {
   aiHistory: (vin?: string, limit = 50) =>
     req<AiAssessment[]>(`/ai/assessments?limit=${limit}${vin ? `&vin=${encodeURIComponent(vin)}` : ''}`),
   aiLatest: (vin: string) => req<AiAssessment | null>(`/ai/latest/${encodeURIComponent(vin)}`),
+  aiReadiness: (vin: string) => req<AiReadiness>(`/ai/readiness/${encodeURIComponent(vin)}`),
+
+  // Georgian is a separate artifact: null until the translation pass has run,
+  // and re-runnable on its own without touching the assessment.
+  aiTranslation: (id: number, lang: Lang = 'ka') =>
+    req<AiTranslation | null>(`/ai/assessments/${id}/translation?lang=${lang}`),
+  aiRetranslate: (id: number, lang: Lang = 'ka') =>
+    req<AiTranslation>(`/ai/assessments/${id}/translation?lang=${lang}&force=true`, {
+      method: 'POST',
+    }),
+
+  aiFeedback: (id: number) => req<AiFeedbackState>(`/ai/assessments/${id}/feedback`),
+  aiMark: (id: number, input: AiMarkInput) =>
+    req<AiFeedbackState>(`/ai/assessments/${id}/feedback`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  aiSaveReview: (
+    id: number,
+    input: { note?: string | null; correctedVerdict?: string | null; submit?: boolean },
+  ) =>
+    req<AiFeedbackState>(`/ai/assessments/${id}/review`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  aiFeedbackStats: () => req<AiFeedbackStats>(`/ai/feedback/stats`),
+  aiFeedbackExport: (limit = 1000) =>
+    req<Record<string, unknown>[]>(`/ai/feedback/export?limit=${limit}`),
 
   runs: (vin?: string) =>
     req<RunRow[]>(`/runs?limit=${vin ? 50 : 30}${vin ? `&vin=${encodeURIComponent(vin)}` : ''}`),

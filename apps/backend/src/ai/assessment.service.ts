@@ -1,4 +1,9 @@
-import { ConflictException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type Anthropic from '@anthropic-ai/sdk';
@@ -7,8 +12,22 @@ import { SettingsService } from '../settings/settings.service';
 import { ClaudeService } from './claude.service';
 import { AiMediaService } from './media.service';
 import { AiProfileService, VehicleProfile } from './profile.service';
-import { DAMAGE_SYSTEM, GUARANTEE_SYSTEM, PROMPT_VERSION } from './prompts';
+import {
+  CARFAX_ABSENT,
+  CARFAX_HEADER,
+  CARFAX_HEADER_BARE,
+  CARFAX_UNREADABLE,
+  DAMAGE_SYSTEM,
+  DAMAGE_TASK_TAIL,
+  GUARANTEE_SYSTEM,
+  GUARANTEE_TASK,
+  PROFILE_HEADER,
+  PROMPT_SHA,
+  PROMPT_VERSION,
+} from './prompts';
 import { DamageSchema, GuaranteeSchema } from './schemas';
+import { AiTranslationService } from './translation.service';
+import { AiReadinessService } from './readiness.service';
 
 type Step = AssessmentStep;
 
@@ -32,6 +51,8 @@ export class AiAssessmentService {
     private readonly claude: ClaudeService,
     private readonly media: AiMediaService,
     private readonly settings: SettingsService,
+    private readonly translations: AiTranslationService,
+    private readonly readiness: AiReadinessService,
   ) {}
 
   isConfigured(): boolean {
@@ -46,6 +67,13 @@ export class AiAssessmentService {
    */
   async start(vinRaw: string, requestedBy?: string): Promise<AiAssessment> {
     const vin = vinRaw.trim().toUpperCase();
+
+    // Collection first. The assessment is bought once and never re-run, so
+    // spending it on a VIN nobody finished looking up would permanently record
+    // a decision made on data we could trivially have had. Checked before the
+    // live-row lookup so a half-collected VIN can never start a run at all.
+    const ready = await this.readiness.forVin(vin);
+    if (!ready.ready) throw new BadRequestException(this.readiness.blockedMessage(ready));
 
     const live = await this.repo.findOne({
       where: { vin, status: 'running' },
@@ -88,6 +116,7 @@ export class AiAssessmentService {
           requestedBy: requestedBy ?? null,
           model: this.claude.model,
           promptVersion: PROMPT_VERSION,
+          promptSha: PROMPT_SHA,
         }),
       );
     } catch (e) {
@@ -183,7 +212,7 @@ export class AiAssessmentService {
       inTok += g.usage.inputTokens;
       outTok += g.usage.outputTokens;
       cents += g.usage.costCents;
-      await this.settings.recordSpend('ai_assessment', vin);
+      await this.settings.recordSpend('ai_assessment', vin, g.usage.costCents);
       await finish(g.data.verdict);
       await this.patch(id, {
         guarantee: g.data as unknown as Record<string, unknown>,
@@ -218,7 +247,7 @@ export class AiAssessmentService {
         inTok += d.usage.inputTokens;
         outTok += d.usage.outputTokens;
         cents += d.usage.costCents;
-        await this.settings.recordSpend('ai_assessment', vin);
+        await this.settings.recordSpend('ai_assessment', vin, d.usage.costCents);
         await finish(
           `${d.data.findings.length} finding(s), ` +
             `${d.data.restoration_signs.length} restoration sign(s)`,
@@ -236,6 +265,18 @@ export class AiAssessmentService {
         finishedAt: new Date(),
       });
       this.logger.log(`assessment #${id} (${vin}) done — ${cents}¢`);
+
+      // --- georgian ------------------------------------------------------
+      // After the row is marked done, not before. A measured translation of a
+      // sixteen-finding report took seven and a half minutes; blocking on that
+      // would have roughly doubled a run the user is watching, to produce a
+      // rendering they may not even switch to. The report modal polls for it
+      // and offers a button, so it arrives on its own.
+      //
+      // Its cost is booked as its own spend event and kept off this row: the
+      // assessment's cost stays the cost of the two assessment passes, which is
+      // the number worth comparing across cars.
+      this.translations.translateInBackground(id);
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       // Keep whatever completed — a damage failure should not discard a
@@ -249,6 +290,11 @@ export class AiAssessmentService {
         finishedAt: new Date(),
       });
       this.logger.error(`assessment #${id} (${vin}) failed: ${message}`);
+      // A verdict that survived the failure is still read at the desk, and a
+      // VIN is never re-assessed — so translate what we have. Detached: this
+      // path is already an error, and nothing here may throw again.
+      const partial = await this.get(id);
+      if (partial?.guarantee) this.translations.translateInBackground(id);
     }
   }
 
@@ -256,23 +302,16 @@ export class AiAssessmentService {
     return [
       {
         type: 'text',
-        text:
-          'Assess this vehicle for guarantee eligibility.\n\n' +
-          '=== VEHICLE PROFILE ===\n' +
-          this.profiles.forModel(p),
+        text: `${GUARANTEE_TASK}\n\n${PROFILE_HEADER}\n${this.profiles.forModel(p)}`,
       },
       {
-        // Its own block, after the profile: the report is the evidence for doll
-        // criteria 1 and 2, and without it the model can only say "unverified".
+        // Its own block, after the profile: the report is the evidence for the
+        // MANY_DAMAGE_EVENTS and INSURER_THEN_DEALER criteria, and without it
+        // the model can only say "unverified".
         type: 'text',
         text: p.carfaxText
-          ? '=== CARFAX REPORT (text extracted from the PDF) ===\n' + p.carfaxText
-          : '=== CARFAX ===\n' +
-            (p.carfaxRef
-              ? 'A CarFax report exists for this VIN but its text could not be ' +
-                'read. Treat CarFax-derived criteria as unverified and say so ' +
-                'in data_gaps.'
-              : 'No CarFax report on file for this VIN.'),
+          ? `${CARFAX_HEADER}\n${p.carfaxText}`
+          : `${CARFAX_HEADER_BARE}\n${p.carfaxRef ? CARFAX_UNREADABLE : CARFAX_ABSENT}`,
       },
     ];
   }
@@ -291,12 +330,7 @@ export class AiAssessmentService {
           `${images.length} photographs follow, in order (index 0 first).`,
       },
       ...images,
-      {
-        type: 'text',
-        text:
-          'Produce the structured assessment. Remember: no prices, and be ' +
-          'explicit about what the photos do not show.',
-      },
+      { type: 'text', text: DAMAGE_TASK_TAIL },
     ];
   }
 }

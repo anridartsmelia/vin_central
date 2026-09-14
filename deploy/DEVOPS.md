@@ -165,12 +165,14 @@ kubectl -n vin-central create secret docker-registry gitlab-registry \
 | `AI_MODEL` | | Default `claude-opus-5` |
 | `AI_EFFORT` | | `low`\|`medium`\|`high`\|`xhigh`\|`max`, default `high`. The damage pass always runs at `max`. |
 | `AI_MAX_IMAGES` | | Photos sent to the vision pass, default `8`. The main cost lever. |
+| `AI_TRANSLATE_MODEL` | | Model for the Georgian pass, default `claude-sonnet-5`. Measured at ~13c/report against ~32c on `claude-opus-5` for indistinguishable Georgian. |
+| `AI_TRANSLATE_EFFORT` | | Default `low`. Translation is transcription, not analysis. |
 
 ### Non-secret env (set in the deployment manifests)
 
 | Key | `backend` | `backend-scheduler` | Meaning |
 | --- | --- | --- | --- |
-| `PORT` | `3001` | `3001` | |
+| `PORT` | `8080` | `8080` | **Must match the `cai` chart's `containerPort`/`targetPort`, which are hardcoded to 8080.** The Dockerfile's `EXPOSE 3001` is documentation only and does not bind anything. |
 | `DB_SYNC` | `false` | `false` | `true` lets TypeORM auto-create schema — **dev only** |
 | `DB_MIGRATE` | `false` | `true` | Applies pending migrations on boot. Exactly one writer. |
 | `SCHEDULER_ENABLED` | `false` | `true` | Gates all cron + restart-recovery work |

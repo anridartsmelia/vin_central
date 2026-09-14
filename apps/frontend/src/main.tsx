@@ -12,6 +12,14 @@ import '@fontsource/ibm-plex-sans/700.css';
 import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/500.css';
 import '@fontsource/ibm-plex-mono/600.css';
+// Georgian subsets only. IBM Plex Sans has no Georgian coverage, so without
+// these every Georgian string fell through to whatever the OS happened to
+// have — different metrics per machine, and visibly broken inside buttons and
+// chips sized for Latin text.
+import '@fontsource/noto-sans-georgian/georgian-400.css';
+import '@fontsource/noto-sans-georgian/georgian-500.css';
+import '@fontsource/noto-sans-georgian/georgian-600.css';
+import '@fontsource/noto-sans-georgian/georgian-700.css';
 import './styles.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

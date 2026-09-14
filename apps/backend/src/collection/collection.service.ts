@@ -2,7 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ApiAuctionsRecord } from '../entities/apiauctions-record.entity';
+import { AutohelperbotRecord } from '../entities/autohelperbot-record.entity';
+import { CarfaxReport } from '../entities/carfax-report.entity';
 import { NhtsaDecode } from '../entities/nhtsa-decode.entity';
+import { ScrapeJob } from '../entities/scrape-job.entity';
 import { Vehicle } from '../entities/vehicle.entity';
 import { ApiAuctionsService } from '../integrations/apiauctions.service';
 import { NhtsaService } from '../integrations/nhtsa.service';
@@ -14,8 +17,28 @@ import { VIN_STATUS } from '../gathering/status';
 import { SettingsService } from '../settings/settings.service';
 import { GatheringService, SKIPPED } from '../gathering/gathering.service';
 import { JobQueueService } from '../gathering/job-queue.service';
+import { CarfaxService } from '../carfax/carfax.service';
+import { AutohelperbotService } from '../autohelperbot/autohelperbot.service';
 
-type Outcome = 'fetched' | 'cached';
+/**
+ * Every source a single VIN can be looked up in. A search collects all of them
+ * — the four here are also exactly what an AI assessment requires, so a VIN
+ * that has been searched is a VIN that can be assessed.
+ *
+ * Copart, IAAI and myauto are absent on purpose: those arrive by bulk import or
+ * a scheduled scrape, not by asking about one VIN.
+ */
+export const VIN_SOURCES = ['apiauctions', 'nhtsa', 'carfax', 'autohelperbot'] as const;
+
+/**
+ * How long to wait for the worker fleet to finish an AutoHelperBot scrape
+ * before giving up on it. The scrape needs the office VPN and runs off-cluster,
+ * so "no worker online" has to fail visibly rather than hang the collection.
+ */
+const AHB_WAIT_MS = 150_000;
+const AHB_POLL_MS = 3_000;
+
+type Outcome = 'fetched' | 'cached' | 'failed';
 
 @Injectable()
 export class CollectionService {
@@ -24,9 +47,14 @@ export class CollectionService {
   constructor(
     @InjectRepository(ApiAuctionsRecord) private apiRepo: Repository<ApiAuctionsRecord>,
     @InjectRepository(NhtsaDecode) private nhtsaRepo: Repository<NhtsaDecode>,
+    @InjectRepository(CarfaxReport) private carfaxRepo: Repository<CarfaxReport>,
+    @InjectRepository(AutohelperbotRecord) private ahbRepo: Repository<AutohelperbotRecord>,
+    @InjectRepository(ScrapeJob) private workerJobs: Repository<ScrapeJob>,
     @InjectRepository(Vehicle) private vehicles: Repository<Vehicle>,
     private readonly apiAuctions: ApiAuctionsService,
     private readonly nhtsa: NhtsaService,
+    private readonly carfax: CarfaxService,
+    private readonly autohelperbot: AutohelperbotService,
     private readonly runs: RunsService,
     private readonly vehiclesService: VehiclesService,
     private readonly provenance: ProvenanceService,
@@ -49,13 +77,13 @@ export class CollectionService {
     await this.provenance.ensureVehicle(vin);
     await this.gathering.recordLookup(userId, vin);
 
-    const [existingApi, existingNhtsa] = await Promise.all([
-      this.apiRepo.findOneBy({ vin }),
-      this.nhtsaRepo.findOneBy({ vin }),
-    ]);
+    const held = await this.heldSources(vin);
 
-    // 1. Already gathered → hand back the shared record right now.
-    if (existingApi && existingNhtsa && !force) {
+    // 1. Already gathered → hand back the shared record right now. "Gathered"
+    //    means every per-VIN source has been asked, not just the two fast ones:
+    //    a VIN that stopped after API Auctions and NHTSA is exactly the VIN an
+    //    assessment must not be run on.
+    if (held.all && !force) {
       const status = await this.gathering.statusFor(vin);
       const stored = await this.vehiclesService.getByVin(vin);
       return {
@@ -108,21 +136,24 @@ export class CollectionService {
   async collectVin(vinRaw: string, force = false, userId?: number) {
     const vin = vinRaw.trim().toUpperCase();
     const run = await this.runs.start('collect_vin', vin);
-    const outcome: { apiauctions: Outcome; nhtsa: Outcome } = {
+    const outcome: Record<(typeof VIN_SOURCES)[number], Outcome> = {
       apiauctions: 'cached',
       nhtsa: 'cached',
+      carfax: 'cached',
+      autohelperbot: 'cached',
     };
 
     try {
       await this.provenance.ensureVehicle(vin);
       await this.gathering.recordLookup(userId, vin);
 
-      const existingApi = await this.apiRepo.findOneBy({ vin });
-      const existingNhtsa = await this.nhtsaRepo.findOneBy({ vin });
+      const held = await this.heldSources(vin);
+      const existingApi = held.apiauctions;
+      const existingNhtsa = held.nhtsa;
 
       // FAST PATH: everything is already in our DB and no refresh was asked
       // for — serve stored data, don't touch the sources at all.
-      if (existingApi && existingNhtsa && !force) {
+      if (held.all && !force) {
         const status = await this.gathering.statusFor(vin);
         await this.runs.finish(run, 'skipped', 'served from database (no fetch)', outcome);
         const stored = await this.vehiclesService.getByVin(vin);
@@ -191,9 +222,47 @@ export class CollectionService {
               outcome.nhtsa = 'fetched';
             },
           },
+          {
+            source: 'carfax',
+            // One attempt. CarFax bills per report and polls for up to a few
+            // minutes; retrying a timeout buys the same report twice.
+            retries: 0,
+            run: async () => {
+              if (held.carfax && !force) {
+                outcome.carfax = 'cached';
+                return SKIPPED;
+              }
+              // Throws on no-report, timeout or a reached spend cap — and the
+              // service records the attempt either way, which is what lets the
+              // assessment gate tell "CarFax has nothing" from "never asked".
+              await this.carfax.collect(vin, force);
+              outcome.carfax = 'fetched';
+            },
+          },
+          {
+            source: 'autohelperbot',
+            retries: 0,
+            run: async () => {
+              if (held.autohelperbot && !force) {
+                outcome.autohelperbot = 'cached';
+                return SKIPPED;
+              }
+              await this.collectAutohelperbot(vin, force);
+              outcome.autohelperbot = 'fetched';
+            },
+          },
         ],
         run.id,
       );
+
+      // A source that threw never reached its `outcome.x = 'fetched'` line, so
+      // it would otherwise be reported as 'cached' — which reads as "we already
+      // had it" for a source that had just failed.
+      for (const [source, o] of Object.entries(result.sources ?? {})) {
+        if (o.status === 'failed' || o.status === 'dead_letter') {
+          outcome[source as (typeof VIN_SOURCES)[number]] = 'failed';
+        }
+      }
 
       await this.runs.finish(run, 'success', `status: ${result.status}`, {
         ...outcome,
@@ -204,6 +273,64 @@ export class CollectionService {
     } catch (err: any) {
       await this.runs.finish(run, 'error', err?.message ?? String(err), outcome);
       throw err;
+    }
+  }
+
+  /**
+   * Which per-VIN sources we already hold something for.
+   *
+   * CarFax counts a *failed* attempt as held: they genuinely have no report for
+   * plenty of VINs, and re-asking every search would buy nothing at a dollar a
+   * time. `force` is the way to ask again.
+   */
+  async heldSources(vin: string) {
+    const [apiauctions, nhtsa, carfax, autohelperbot] = await Promise.all([
+      this.apiRepo.findOneBy({ vin }),
+      this.nhtsaRepo.findOneBy({ vin }),
+      this.carfaxRepo.findOneBy({ vin }),
+      this.ahbRepo.findOneBy({ vin }),
+    ]);
+    return {
+      apiauctions: !!apiauctions,
+      nhtsa: !!nhtsa,
+      carfax: !!carfax,
+      autohelperbot: !!autohelperbot,
+      all: !!apiauctions && !!nhtsa && !!carfax && !!autohelperbot,
+    };
+  }
+
+  /**
+   * AutoHelperBot is scraped by the off-cluster worker fleet, so this enqueues
+   * and then waits for the job to finish.
+   *
+   * Waiting is the point: without it the source would be marked succeeded the
+   * instant the job was *queued*, and a VIN whose worker never ran would look
+   * fully collected. Bounded, because the scrape needs the office VPN and "no
+   * worker online" has to surface as a failed source rather than a hang.
+   */
+  private async collectAutohelperbot(vin: string, force: boolean) {
+    const res = await this.autohelperbot.collect(vin, force, 'vin-search');
+    if (res.cached) return;
+    if (!res.queued || !res.jobId) {
+      // enqueue() holds one job per source across all VINs, so this is usually
+      // "another VIN is being scraped right now" rather than a real fault.
+      throw new Error(res.message ?? 'AutoHelperBot job could not be queued.');
+    }
+
+    const deadline = Date.now() + AHB_WAIT_MS;
+    for (;;) {
+      await new Promise((r) => setTimeout(r, AHB_POLL_MS));
+      const job = await this.workerJobs.findOneBy({ id: res.jobId });
+      if (job?.status === 'success') return;
+      if (job?.status === 'error' || job?.status === 'cancelled') {
+        throw new Error(job.message ?? `AutoHelperBot job #${res.jobId} ${job.status}.`);
+      }
+      if (Date.now() > deadline) {
+        throw new Error(
+          `AutoHelperBot job #${res.jobId} did not finish within ` +
+            `${Math.round(AHB_WAIT_MS / 1000)}s — is a worker online and on the VPN?`,
+        );
+      }
     }
   }
 }
