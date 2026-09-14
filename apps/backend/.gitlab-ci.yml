@@ -1,49 +1,44 @@
-# VIN Central — backend (NestJS API)
-#
-# Build, Vault fetch and deploy all come from the shared DevOps template.
-# This file only supplies this project's variables plus pre-flight checks.
-#
-# This repo also carries deploy/ (Kubernetes manifests, DEVOPS.md, compose) and
-# docs/, because the manifests span all three services and belong with none of
-# them individually.
 include:
   - project: root/DevOps
     ref: 'feature/vault'
     file: 'pipeline-templates/gitlab-ci-frontend-template.yml'
 
 variables:
+  INGRESS_HOST_TEST: "vin-central-api-test.caucasusauto.com"
+  INGRESS_HOST_PRODUCTION: "vin-central-api.caucasusauto.com"
   APPLICATION_PORT: "3001"
-
   # Vault KV v2: GET /v1/cai/data/<path>, secret key must be exactly ".env"
-  # with a dotenv KEY=value body. These are THIS app's paths.
+  # (dotenv KEY=value body). These must be THIS app's paths, not another project's.
   TEST_VAULT_PATH: "test/vin-central/backend"
   PROD_VAULT_PATH: "prod/vin-central/backend"
 
 # ---------------------------------------------------------------------------
-# IMPORTANT FOR DEVOPS — this service runs as TWO deployments from ONE image:
+# TEMPORARY diagnostic. `when: manual` in the .post stage, so it never runs on
+# its own and cannot gate build or deploy - click it in the pipeline view to
+# read the pod's logs and events. Delete this job once the outage is closed.
 #
-#   backend            SCHEDULER_ENABLED=false  DB_MIGRATE=false   (N replicas)
-#   backend-scheduler  SCHEDULER_ENABLED=true   DB_MIGRATE=true    (exactly 1)
-#
-# Those four flags therefore CANNOT come from the shared Vault .env — both
-# workloads would read identical values. They must be set per-Deployment in the
-# manifests. The scheduler must roll first so migrations land before the API
-# replicas start serving. See deploy/DEVOPS.md §1 and §7.
-#
-# If test runs a single pod, the .env values (SCHEDULER_ENABLED=true,
-# DB_MIGRATE=true) are correct as-is.
+# The tag must match the deploy job's runner: only that one has the kubeconfig
+# at /home/gitlab-runner/testcluster/config. Without it the job lands on a
+# docker runner and kubectl falls back to localhost:8080.
 # ---------------------------------------------------------------------------
-
-# Pre-flight gate: a clean TypeScript build. No test suite yet — add `npm test`
-# here once there is one. Uses the built-in `.pre` stage so it cannot collide
-# with the template's stages.
-check:
-  stage: .pre
-  image: node:20-alpine
-  cache:
-    key:
-      files: [package-lock.json]
-    paths: [.npm/]
+pod_logs:
+  stage: .post
+  when: manual
+  allow_failure: true
+  image: dtzar/helm-kubectl:3.14.4
+  tags:
+    - k8s-runnner-test
   script:
-    - npm ci --cache .npm --prefer-offline
-    - npm run build
+    - export KUBECONFIG=/home/gitlab-runner/testcluster/config
+    - ls -l "$KUBECONFIG" || echo "NO KUBECONFIG ON THIS RUNNER"
+    - alias k="kubectl --insecure-skip-tls-verify -n cai-test"
+    - echo "=============== pods ==============="
+    - kubectl --insecure-skip-tls-verify -n cai-test get pods -l app.kubernetes.io/instance=vincentralbackend -o wide || true
+    - echo "=============== endpoints (empty means nothing is serving) ==============="
+    - kubectl --insecure-skip-tls-verify -n cai-test get endpoints vincentralbackend-cai || true
+    - echo "=============== current logs ==============="
+    - kubectl --insecure-skip-tls-verify -n cai-test logs deploy/vincentralbackend-cai --tail=200 || true
+    - echo "=============== logs from the PREVIOUS container (the crash) ==============="
+    - kubectl --insecure-skip-tls-verify -n cai-test logs deploy/vincentralbackend-cai --tail=200 --previous || true
+    - echo "=============== pod state and events ==============="
+    - kubectl --insecure-skip-tls-verify -n cai-test describe pod -l app.kubernetes.io/instance=vincentralbackend | grep -A40 -e "Last State" -e "Events:" || true

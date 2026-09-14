@@ -11,13 +11,15 @@ RUN npm run build
 FROM node:20-alpine
 WORKDIR /app
 ENV NODE_ENV=production
-# `.env*` is optional: CI fetches it from Vault into the build context, and
-# @nestjs/config picks up /app/.env automatically. Paired with package*.json
-# (which always exists) because a glob matching nothing fails the build.
-# Real environment variables override anything in this file, so the same image
-# also works with `envFrom` a Kubernetes Secret.
-COPY package*.json .env* ./
+COPY package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
-EXPOSE 3001
+# CI template passes --build-arg ENV_FILE=$CI_PROJECT_DIR/.env (absolute runner
+# path). COPY cannot use that; the Vault file is always `.env` in the context.
+ARG ENV_FILE=.env
+# .env.example keeps local `docker build` working when Vault has not written .env.
+COPY .env.example ./
+COPY .env* ./
+RUN if [ ! -f .env ]; then mv .env.example .env; else rm -f .env.example; fi
+EXPOSE 8080
 CMD ["node", "dist/main.js"]
