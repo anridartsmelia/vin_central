@@ -88,19 +88,46 @@ export class CarfaxService {
       if (!reqRes.ok) throw new Error(`requestCarFax failed: ${await reqRes.text()}`);
 
       // Poll for readiness.
+      //
+      // Every non-OK response used to be swallowed by a bare `continue`, so a
+      // run of 401s or 500s reported as "timed out" — indistinguishable from
+      // CarFax simply being slow, and the first thing it sent us hunting was
+      // object storage, which this code has not touched yet. Whatever the last
+      // poll actually saw now travels into the error.
       let ready = false;
+      let lastSeen = 'no reply';
+      let httpFailures = 0;
       for (let i = 0; i < this.maxPolls; i++) {
         await new Promise((r) => setTimeout(r, this.pollIntervalMs));
         const stRes = await this.post('getCarFaxStatus', { vin }, token);
-        if (!stRes.ok) continue;
+        if (!stRes.ok) {
+          httpFailures++;
+          lastSeen = `HTTP ${stRes.status}: ${(await stRes.text()).slice(0, 120)}`;
+          if (httpFailures === 1 || httpFailures % 10 === 0) {
+            this.logger.warn(`CarFax ${vin}: status poll ${httpFailures} failed — ${lastSeen}`);
+          }
+          continue;
+        }
         const { status } = (await stRes.json()) as { status: string };
+        lastSeen = status;
         if (status === 'Success') {
           ready = true;
           break;
         }
         if (status === 'Failed') throw new Error('CarFax reported status: Failed');
       }
-      if (!ready) throw new Error(`Timed out waiting for CarFax report (${vin}).`);
+      if (!ready) {
+        const waited = Math.round((this.maxPolls * this.pollIntervalMs) / 1000);
+        throw new Error(
+          `Timed out waiting for CarFax report (${vin}) after ${waited}s. ` +
+            `Last status: ${lastSeen}` +
+            (httpFailures
+              ? ` — ${httpFailures} of ${this.maxPolls} status polls returned an HTTP error, ` +
+                `so this is CarFax refusing us rather than being slow.`
+              : ` — CarFax kept replying but never reached Success; raise CARFAX_MAX_POLLS ` +
+                `if their reports routinely take longer than ${waited}s.`),
+        );
+      }
 
       // Download the PDF.
       const pdfRes = await this.post('getCarFax', { vin }, token);

@@ -35,6 +35,12 @@ export const VIN_SOURCES = ['apiauctions', 'nhtsa', 'carfax', 'autohelperbot'] a
  * before giving up on it. The scrape needs the office VPN and runs off-cluster,
  * so "no worker online" has to fail visibly rather than hang the collection.
  */
+/**
+ * CarFax outcomes that are an answer rather than a hiccup. Anything else -
+ * Timeout, Error, CapReached - is retried by the next collection.
+ */
+const CARFAX_SETTLED = new Set(['Success', 'NotFound']);
+
 const AHB_WAIT_MS = 150_000;
 const AHB_POLL_MS = 3_000;
 
@@ -279,23 +285,27 @@ export class CollectionService {
   /**
    * Which per-VIN sources we already hold something for.
    *
-   * CarFax counts a *failed* attempt as held: they genuinely have no report for
-   * plenty of VINs, and re-asking every search would buy nothing at a dollar a
-   * time. `force` is the way to ask again.
+   * CarFax needs a distinction the other sources do not. A `NotFound` counts as
+   * held — they genuinely have no report for plenty of VINs, and re-asking on
+   * every search would buy nothing at a dollar a time. A `Timeout` or `Error`
+   * does not: no report was delivered and none was necessarily billed, so the
+   * next collection should try again rather than treating a flaky third party
+   * as a settled answer.
    */
   async heldSources(vin: string) {
-    const [apiauctions, nhtsa, carfax, autohelperbot] = await Promise.all([
+    const [apiauctions, nhtsa, carfaxRows, autohelperbot] = await Promise.all([
       this.apiRepo.findOneBy({ vin }),
       this.nhtsaRepo.findOneBy({ vin }),
-      this.carfaxRepo.findOneBy({ vin }),
+      this.carfaxRepo.find({ where: { vin } }),
       this.ahbRepo.findOneBy({ vin }),
     ]);
+    const carfax = carfaxRows.some((r) => CARFAX_SETTLED.has(r.status));
     return {
       apiauctions: !!apiauctions,
       nhtsa: !!nhtsa,
-      carfax: !!carfax,
+      carfax,
       autohelperbot: !!autohelperbot,
-      all: !!apiauctions && !!nhtsa && !!carfax && !!autohelperbot,
+      all: !!apiauctions && !!nhtsa && carfax && !!autohelperbot,
     };
   }
 
