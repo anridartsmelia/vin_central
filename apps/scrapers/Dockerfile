@@ -8,11 +8,7 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 # The application: vinworker package + standalone scraper scripts.
-# `.env*` is optional: CI fetches it from Vault into the build context and it
-# lands at /app/.env, which is the first path vinworker searches. Paired with
-# pyproject.toml (always present) because a glob matching nothing fails the
-# build. Real environment variables still take precedence.
-COPY pyproject.toml worker.py .env* ./
+COPY pyproject.toml worker.py ./
 COPY *.py ./
 COPY vinworker/ ./vinworker/
 RUN pip install --no-cache-dir --no-deps -e .

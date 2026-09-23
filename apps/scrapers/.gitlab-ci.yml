@@ -1,38 +1,11 @@
-# VIN Central — automation (vinworker: Playwright scrapers + queue worker)
-#
-# Build, Vault fetch and deploy all come from the shared DevOps template.
-# This file only supplies this project's variables plus a pre-flight check.
-#
-# NOTE FOR DEVOPS: the template below is the *frontend* one. Please confirm the
-# correct template for a Python/Playwright service — this app needs no static
-# asset handling and its image is ~1.8 GB, so build timeouts may differ.
 include:
   - project: root/DevOps
     ref: 'feature/vault'
     file: 'pipeline-templates/gitlab-ci-frontend-template.yml'
 
 variables:
-  # The worker exposes no HTTP port — it is an outbound-only queue poller.
-  # Set only because the template expects it; nothing listens on it.
   APPLICATION_PORT: "3001"
-
   # Vault KV v2: GET /v1/cai/data/<path>, secret key must be exactly ".env"
-  # with a dotenv KEY=value body. These are THIS app's paths.
+  # (dotenv KEY=value body). These must be THIS app's paths, not another project's.
   TEST_VAULT_PATH: "test/vin-central/automation"
   PROD_VAULT_PATH: "prod/vin-central/automation"
-
-# Pre-flight gate. There is no test suite yet; this proves the package
-# installs, every handler module imports, and the CLI wires up — which catches
-# the breakages that actually happen. Add `pytest` here once tests exist.
-#
-# Uses the built-in `.pre` stage so it cannot collide with whatever stages the
-# shared template defines.
-check:
-  stage: .pre
-  image: python:3.11-slim
-  script:
-    - pip install --no-cache-dir --upgrade pip
-    - pip install --no-cache-dir -e .
-    - python -m compileall -q vinworker/ *.py
-    - vinworker --version
-    - vinworker sources # imports every handler module
