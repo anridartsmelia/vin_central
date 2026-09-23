@@ -78,7 +78,7 @@ export class CollectionService {
    *  - Otherwise: queues the work on a worker pool and returns `pending` so the
    *    caller can poll /vehicles/:vin/status (the dashboard does this already).
    */
-  async submitVin(vinRaw: string, force = false, userId?: number) {
+  async submitVin(vinRaw: string, force = false, userId?: number, userEmail?: string) {
     const vin = vinRaw.trim().toUpperCase();
     await this.provenance.ensureVehicle(vin);
     await this.gathering.recordLookup(userId, vin);
@@ -118,7 +118,7 @@ export class CollectionService {
     const { position } = this.queue.enqueue({
       key: vin,
       pool: 'api',
-      run: () => this.collectVin(vin, force, userId).catch(() => undefined),
+      run: () => this.collectVin(vin, force, userId, userEmail).catch(() => undefined),
     });
 
     return {
@@ -139,7 +139,7 @@ export class CollectionService {
    *  - KIR-9: the lookup is recorded against the requesting user.
    *  - DEDUP: a source is skipped when it already has data, unless `force`.
    */
-  async collectVin(vinRaw: string, force = false, userId?: number) {
+  async collectVin(vinRaw: string, force = false, userId?: number, userEmail?: string) {
     const vin = vinRaw.trim().toUpperCase();
     const run = await this.runs.start('collect_vin', vin);
     const outcome: Record<(typeof VIN_SOURCES)[number], Outcome> = {
@@ -182,7 +182,7 @@ export class CollectionService {
                 outcome.apiauctions = 'cached';
                 return SKIPPED;
               }
-              await this.settings.assertWithinCap('apiauctions');
+              await this.settings.assertWithinCap('apiauctions', userEmail);
               const res = await this.apiAuctions.getCarByVin(vin);
               const first = res.result?.[0] ?? null;
               const bid = first?.active_bidding?.[0]?.current_bid ?? null;
@@ -198,7 +198,7 @@ export class CollectionService {
                 }),
               );
               await this.provenance.ingest(vin, 'apiauctions', rec.id, mapApiAuctions(res.result));
-              await this.settings.recordSpend('apiauctions', vin);
+              await this.settings.recordSpend('apiauctions', vin, undefined, userEmail);
               outcome.apiauctions = 'fetched';
             },
           },
@@ -241,7 +241,7 @@ export class CollectionService {
               // Throws on no-report, timeout or a reached spend cap — and the
               // service records the attempt either way, which is what lets the
               // assessment gate tell "CarFax has nothing" from "never asked".
-              await this.carfax.collect(vin, force);
+              await this.carfax.collect(vin, force, userEmail);
               outcome.carfax = 'fetched';
             },
           },

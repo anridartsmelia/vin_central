@@ -1,5 +1,22 @@
-import { Controller, Get, NotFoundException, Param, Query } from '@nestjs/common';
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  Query,
+} from '@nestjs/common';
 import { VehiclesService } from './vehicles.service';
+
+/** Reject nonsense before it reaches a query, and before it is echoed back. */
+const VIN_PARAM = /^[A-Za-z0-9]{6,17}$/;
+function assertVin(vin: string): string {
+  const v = (vin ?? '').trim();
+  if (!VIN_PARAM.test(v)) {
+    throw new BadRequestException('vin must be 6-17 alphanumeric characters.');
+  }
+  return v.toUpperCase();
+}
 
 @Controller('vehicles')
 export class VehiclesController {
@@ -16,7 +33,8 @@ export class VehiclesController {
   }
 
   @Get(':vin')
-  async getByVin(@Param('vin') vin: string) {
+  async getByVin(@Param('vin') vinRaw: string) {
+    const vin = assertVin(vinRaw);
     const record = await this.vehicles.getByVin(vin);
     if (!record) throw new NotFoundException(`No vehicle for VIN ${vin}`);
     return record;

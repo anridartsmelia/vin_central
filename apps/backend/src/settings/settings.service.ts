@@ -18,8 +18,17 @@ export const UNIT_COST_CENTS: Record<string, number> = {
 };
 
 export interface SpendCap {
-  /** Monthly ceiling in whole dollars. 0 = unlimited. */
+  /** Monthly ceiling in whole dollars, across everyone. 0 = unlimited. */
   monthlyUsd: number;
+  /**
+   * Monthly ceiling per user, in whole dollars. 0 = no individual limit.
+   *
+   * The global cap alone could not stop one person consuming the entire
+   * budget — and a single VIN search now costs about a dollar, so that is
+   * roughly ninety searches. This bounds the blast radius of one account
+   * without taking the feature away from the people who need it.
+   */
+  perUserMonthlyUsd: number;
   enabled: boolean;
 }
 
@@ -33,12 +42,74 @@ export interface SourcingCriteria {
   enabled: boolean;
 }
 
+/**
+ * One interface module's overrides.
+ *
+ * The catalogue of modules — which exist, what they are called, what they show
+ * — lives in the frontend, because that is where the labels and the markup
+ * are. Only the departures from those defaults are stored here, so adding a
+ * module in code makes it appear for everyone without a migration, and
+ * removing one leaves a stale key that is simply ignored.
+ */
+export interface UiModuleConfig {
+  /** Render it at all. */
+  show: boolean;
+  /**
+   * Start open, with no way to fold it.
+   *
+   * Two states rather than three, deliberately. A block you cannot see all of
+   * needs a way to open, and a block that starts open has no reason to fold —
+   * so `open` doubles as "is this collapsible", and the default of everything
+   * open means no disclosure controls anywhere until someone asks for one.
+   */
+  open: boolean;
+  order: number;
+}
+
+export type UiModules = Record<string, UiModuleConfig>;
+
+/** Ceilings on what an admin can store, so one bad write cannot break the app. */
+const MODULE_ID = /^[a-z][a-z0-9_]{0,39}$/;
+const MAX_MODULES = 200;
+
+/**
+ * Accept only what the interface can actually render.
+ *
+ * This value is written by an admin and then read by every client, so a
+ * malformed write would break the report for the whole team rather than for
+ * the person who made it. Unknown ids are kept — the frontend owns the
+ * catalogue and may be ahead of or behind the backend — but everything about
+ * their shape is forced.
+ */
+export function sanitiseUiModules(input: unknown): UiModules {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
+  const out: UiModules = {};
+  for (const [id, raw] of Object.entries(input as Record<string, unknown>)) {
+    if (Object.keys(out).length >= MAX_MODULES) break;
+    if (!MODULE_ID.test(id)) continue;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const v = raw as Record<string, unknown>;
+    const order = Number(v.order);
+    out[id] = {
+      show: v.show !== false,
+      open: v.open !== false,
+      order: Number.isFinite(order) ? Math.min(999, Math.max(0, Math.trunc(order))) : 0,
+    };
+  }
+  return out;
+}
+
 const DEFAULTS = {
-  spendCap: { monthlyUsd: 100, enabled: true } as SpendCap,
+  // 50, against a 100 global cap and observed usage under 10/month across
+  // everyone: high enough that nobody meets it in normal work, low enough that
+  // one account cannot drain the budget. 0 turns the individual limit off.
+  spendCap: { monthlyUsd: 100, perUserMonthlyUsd: 50, enabled: true } as SpendCap,
   sourcingCriteria: {
     makes: [], yearFrom: 2015, yearTo: null, priceMaxUsd: 20000,
     odometerMaxKm: 200000, excludeDamage: ['BURN'], enabled: true,
   } as SourcingCriteria,
+  /** Empty means "every module exactly as the code ships it". */
+  uiModules: {} as UiModules,
 };
 
 @Injectable()
@@ -77,7 +148,28 @@ export class SettingsService {
     return {
       spendCap: await this.get('spendCap'),
       sourcingCriteria: await this.get('sourcingCriteria'),
+      uiModules: await this.getUiModules(),
     };
+  }
+
+  // --------------------------------------------------------- interface layout
+
+  async getUiModules(): Promise<UiModules> {
+    return sanitiseUiModules(await this.getRaw('uiModules'));
+  }
+
+  /**
+   * Replace the layout wholesale.
+   *
+   * Not merged with what is stored: the admin screen sends every module it
+   * knows about, and merging would make a module impossible to reset — an
+   * entry removed from the map would keep its old override forever instead of
+   * falling back to the code default.
+   */
+  async setUiModules(input: unknown): Promise<UiModules> {
+    const clean = sanitiseUiModules(input);
+    await this.setRaw('uiModules', clean);
+    return clean;
   }
 
   // ------------------------------------------------------------ spend cap
@@ -111,8 +203,19 @@ export class SettingsService {
     const cap = await this.get('spendCap');
     const { totalCents, bySource } = await this.spendThisMonth();
     const capCents = cap.monthlyUsd * 100;
+    const byUser = await this.spend
+      .createQueryBuilder('s')
+      .select('s.user_email', 'email')
+      .addSelect('SUM(s.cost_cents)', 'cents')
+      .where('s.created_at >= :from', { from: this.monthStart() })
+      .andWhere('s.user_email IS NOT NULL')
+      .groupBy('s.user_email')
+      .orderBy('SUM(s.cost_cents)', 'DESC')
+      .getRawMany<{ email: string; cents: string }>();
+
     return {
       cap,
+      byUser: byUser.map((u) => ({ email: u.email, usd: Number(u.cents) / 100 })),
       spentUsd: totalCents / 100,
       capUsd: cap.monthlyUsd,
       remainingUsd: cap.enabled && capCents ? Math.max(0, (capCents - totalCents) / 100) : null,
@@ -122,21 +225,49 @@ export class SettingsService {
     };
   }
 
+  /** One user's spend so far this month, in cents. */
+  async spentByUserThisMonth(userEmail: string): Promise<number> {
+    const row = await this.spend
+      .createQueryBuilder('s')
+      .select('COALESCE(SUM(s.cost_cents), 0)', 'cents')
+      .where('s.created_at >= :from', { from: this.monthStart() })
+      .andWhere('s.user_email = :email', { email: userEmail })
+      .getRawOne<{ cents: string }>();
+    return Number(row?.cents ?? 0);
+  }
+
   /**
-   * Throw if this paid call would exceed the monthly cap.
-   * Free sources (NHTSA, myauto, CSV imports) never call this.
+   * Throw if this paid call would exceed a cap — the shared monthly one, or
+   * this user's own allowance.
+   *
+   * Free sources (NHTSA, myauto, CSV imports) never call this. `userEmail` is
+   * optional because scheduled work has no user; unattributed calls are still
+   * counted against the global cap.
    */
-  async assertWithinCap(source: string) {
+  async assertWithinCap(source: string, userEmail?: string | null) {
     const cap = await this.get('spendCap');
-    if (!cap.enabled || !cap.monthlyUsd) return;
-    const { totalCents } = await this.spendThisMonth();
-    const capCents = cap.monthlyUsd * 100;
-    const next = totalCents + (UNIT_COST_CENTS[source] ?? 0);
-    if (next > capCents) {
-      throw new ForbiddenException(
-        `Monthly spend cap reached ($${cap.monthlyUsd}). ` +
-        `Raise it in Admin → Settings to keep using paid sources.`,
-      );
+    if (!cap.enabled) return;
+    const unit = UNIT_COST_CENTS[source] ?? 0;
+
+    if (cap.monthlyUsd) {
+      const { totalCents } = await this.spendThisMonth();
+      if (totalCents + unit > cap.monthlyUsd * 100) {
+        throw new ForbiddenException(
+          `Monthly spend cap reached ($${cap.monthlyUsd}). ` +
+            `Raise it in Admin → Settings to keep using paid sources.`,
+        );
+      }
+    }
+
+    if (userEmail && cap.perUserMonthlyUsd) {
+      const mine = await this.spentByUserThisMonth(userEmail);
+      if (mine + unit > cap.perUserMonthlyUsd * 100) {
+        throw new ForbiddenException(
+          `You have used your $${cap.perUserMonthlyUsd} monthly allowance ` +
+            `($${(mine / 100).toFixed(2)} so far). An admin can raise it in ` +
+            `Admin → Settings.`,
+        );
+      }
     }
   }
 
@@ -147,13 +278,20 @@ export class SettingsService {
    * (every Claude call can). Without it the flat unit estimate is booked, which
    * is all an unmetered source like CarFax can offer.
    */
-  async recordSpend(source: string, vin?: string, actualCents?: number) {
+  async recordSpend(
+    source: string,
+    vin?: string,
+    actualCents?: number,
+    userEmail?: string | null,
+  ) {
     const costCents =
       typeof actualCents === 'number' && Number.isFinite(actualCents) && actualCents >= 0
         ? Math.round(actualCents)
         : (UNIT_COST_CENTS[source] ?? 0);
     if (!costCents) return;
-    await this.spend.save(this.spend.create({ source, vin: vin ?? null, costCents }));
+    await this.spend.save(
+      this.spend.create({ source, vin: vin ?? null, costCents, userEmail: userEmail ?? null }),
+    );
   }
 
   /** Daily spend for the last 30 days (admin chart). */

@@ -80,6 +80,12 @@ export class AiFeedbackService {
    * one thing this table does not do.
    */
   async forAssessment(assessmentId: number, viewer?: AuthUser) {
+    // Sibling routes 404 on an unknown id; this one used to answer with an
+    // empty feedback state, so the UI would happily render a review panel for
+    // a report that does not exist.
+    if (!(await this.assessments.existsBy({ id: assessmentId }))) {
+      throw new NotFoundException(`No assessment #${assessmentId}`);
+    }
     const current: RawMark[] = await this.repo.query(
       `SELECT DISTINCT ON (target_path, reviewer_email) *
          FROM assessment_feedback

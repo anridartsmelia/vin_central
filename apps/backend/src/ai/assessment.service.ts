@@ -132,7 +132,7 @@ export class AiAssessmentService {
       throw e;
     }
     // Detached on purpose — the caller gets an id, not a two-minute wait.
-    void this.run(row.id, vin).catch((e) => {
+    void this.run(row.id, vin, requestedBy).catch((e) => {
       this.logger.error(`assessment #${row.id} crashed: ${e?.message ?? e}`);
     });
     return row;
@@ -172,7 +172,7 @@ export class AiAssessmentService {
     await this.patch(id, { steps });
   }
 
-  private async run(id: number, vin: string): Promise<void> {
+  private async run(id: number, vin: string, requestedBy?: string): Promise<void> {
     const steps: Step[] = [];
     const push = async (label: string, detail: string, state: Step['state'] = 'done') => {
       steps.push({ label, detail, state });
@@ -202,7 +202,7 @@ export class AiAssessmentService {
 
       // --- guarantee -----------------------------------------------------
       await push('Guarantee assessment', `${this.claude.model}, effort ${this.claude.effort}`, 'running');
-      await this.settings.assertWithinCap('ai_assessment');
+      await this.settings.assertWithinCap('ai_assessment', requestedBy);
       const g = await this.claude.parse(
         'guarantee',
         GUARANTEE_SYSTEM,
@@ -212,7 +212,7 @@ export class AiAssessmentService {
       inTok += g.usage.inputTokens;
       outTok += g.usage.outputTokens;
       cents += g.usage.costCents;
-      await this.settings.recordSpend('ai_assessment', vin, g.usage.costCents);
+      await this.settings.recordSpend('ai_assessment', vin, g.usage.costCents, requestedBy);
       await finish(g.data.verdict);
       await this.patch(id, {
         guarantee: g.data as unknown as Record<string, unknown>,
@@ -234,7 +234,7 @@ export class AiAssessmentService {
       // --- damage --------------------------------------------------------
       if (photos.blocks.length) {
         await push('Damage analysis', 'effort max', 'running');
-        await this.settings.assertWithinCap('ai_assessment');
+        await this.settings.assertWithinCap('ai_assessment', requestedBy);
         const d = await this.claude.parse(
           'damage',
           DAMAGE_SYSTEM,
@@ -247,7 +247,7 @@ export class AiAssessmentService {
         inTok += d.usage.inputTokens;
         outTok += d.usage.outputTokens;
         cents += d.usage.costCents;
-        await this.settings.recordSpend('ai_assessment', vin, d.usage.costCents);
+        await this.settings.recordSpend('ai_assessment', vin, d.usage.costCents, requestedBy);
         await finish(
           `${d.data.findings.length} finding(s), ` +
             `${d.data.restoration_signs.length} restoration sign(s)`,
@@ -276,7 +276,7 @@ export class AiAssessmentService {
       // Its cost is booked as its own spend event and kept off this row: the
       // assessment's cost stays the cost of the two assessment passes, which is
       // the number worth comparing across cars.
-      this.translations.translateInBackground(id);
+      this.translations.translateInBackground(id, undefined, requestedBy);
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       // Keep whatever completed — a damage failure should not discard a

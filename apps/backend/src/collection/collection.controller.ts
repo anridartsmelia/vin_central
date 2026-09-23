@@ -27,7 +27,7 @@ export class CollectionController {
     @CurrentUser() user: AuthUser,
     @Query('force') force?: string,
   ) {
-    return this.collection.submitVin(body.vin, force === 'true', user?.id);
+    return this.collection.submitVin(body.vin, force === 'true', user?.id, user?.email);
   }
 
   /** POST /api/collect/vin — synchronous collect (waits for every source). */
@@ -37,6 +37,6 @@ export class CollectionController {
     @CurrentUser() user: AuthUser,
     @Query('force') force?: string,
   ) {
-    return this.collection.collectVin(body.vin, force === 'true', user?.id);
+    return this.collection.collectVin(body.vin, force === 'true', user?.id, user?.email);
   }
 }

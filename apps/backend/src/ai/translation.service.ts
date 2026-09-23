@@ -71,6 +71,7 @@ export class AiTranslationService {
     assessmentId: number,
     lang = DEFAULT_LANG,
     force = false,
+    userEmail?: string,
   ): Promise<AiTranslation> {
     const assessment = await this.assessments.findOneBy({ id: assessmentId });
     if (!assessment) throw new NotFoundException(`No assessment #${assessmentId}`);
@@ -99,7 +100,7 @@ export class AiTranslationService {
       );
     }
 
-    await this.run(row.id, assessment, lang);
+    await this.run(row.id, assessment, lang, userEmail);
     return (await this.repo.findOneBy({ id: row.id }))!;
   }
 
@@ -107,8 +108,8 @@ export class AiTranslationService {
    * Fire-and-forget, for the end of an assessment run. A translation failure
    * must never turn a paid, completed assessment into a failed one.
    */
-  translateInBackground(assessmentId: number, lang = DEFAULT_LANG): void {
-    void this.ensure(assessmentId, lang).catch((e) => {
+  translateInBackground(assessmentId: number, lang = DEFAULT_LANG, userEmail?: string): void {
+    void this.ensure(assessmentId, lang, false, userEmail).catch((e) => {
       this.logger.warn(
         `translation of #${assessmentId} into ${lang} failed: ${e?.message ?? e}`,
       );
@@ -117,7 +118,7 @@ export class AiTranslationService {
 
   // ------------------------------------------------------------------ run
 
-  private async run(id: number, a: AiAssessment, lang: string): Promise<void> {
+  private async run(id: number, a: AiAssessment, lang: string, userEmail?: string): Promise<void> {
     const guarantee = a.guarantee as unknown as GuaranteeAssessment | null;
     const damage = a.damage as unknown as DamageAssessment | null;
 
@@ -141,7 +142,7 @@ export class AiTranslationService {
     const schema = z.object(shape);
 
     try {
-      await this.settings.assertWithinCap('ai_translation');
+      await this.settings.assertWithinCap('ai_translation', userEmail);
       const res = await this.claude.parse(
         `translate:${lang}`,
         TRANSLATE_SYSTEM,
@@ -157,7 +158,7 @@ export class AiTranslationService {
         // No thinking: this is transcription between languages, not analysis.
         { model: this.model, effort: this.effort, maxTokens: 16000, thinking: false },
       );
-      await this.settings.recordSpend('ai_translation', a.vin, res.usage.costCents);
+      await this.settings.recordSpend('ai_translation', a.vin, res.usage.costCents, userEmail);
 
       const warnings: string[] = [];
       const payload: AssessmentTranslation = {};

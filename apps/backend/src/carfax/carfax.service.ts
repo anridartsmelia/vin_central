@@ -63,7 +63,7 @@ export class CarfaxService {
    * DEDUP: if a successful report is already in storage we return it without
    * re-requesting, unless force=true.
    */
-  async collect(vinRaw: string, force = false) {
+  async collect(vinRaw: string, force = false, userEmail?: string | null) {
     const vin = vinRaw.trim().toUpperCase();
     const run = await this.runs.start('collect_carfax', vin);
     try {
@@ -80,7 +80,7 @@ export class CarfaxService {
         return { vin, status: 'Success', cached: true };
       }
 
-      await this.settings.assertWithinCap('carfax');
+      await this.settings.assertWithinCap('carfax', userEmail);
       await this.provenance.ensureVehicle(vin);
       const token = await this.login();
 
@@ -142,7 +142,7 @@ export class CarfaxService {
         this.reports.create({ vin, status: 'Success', filePath: ref }),
       );
       await this.provenance.ingest(vin, 'carfax', rec.id, mapCarfax('Success'));
-      await this.settings.recordSpend('carfax', vin);
+      await this.settings.recordSpend('carfax', vin, undefined, userEmail);
       await this.runs.finish(run, 'success', `report saved (${buffer.length} bytes)`);
       return { vin, status: 'Success', cached: false, bytes: buffer.length };
     } catch (err: any) {

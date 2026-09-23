@@ -76,18 +76,48 @@ export class UsersService implements OnModuleInit {
     return this.safe(await this.users.save(user));
   }
 
+  /**
+   * `actingUserId` is required, not optional: every guard below needs to know
+   * whether you are editing yourself, and an accidental `undefined` would
+   * silently disable all of them.
+   */
   async update(
     id: number,
     input: { name?: string; role?: Role; isActive?: boolean; password?: string },
+    actingUserId: number,
   ) {
     const user = await this.users.findOne({ where: { id } });
     if (!user) throw new NotFoundException('User not found.');
+    const isSelf = user.id === actingUserId;
+
     if (input.name !== undefined) user.name = input.name?.trim() || null;
+
     if (input.role !== undefined) {
       if (!ROLES.includes(input.role)) throw new BadRequestException('Unknown role.');
+      if (input.role !== user.role) {
+        // Deleting yourself was already refused; changing your own role was not,
+        // so a superadmin could demote themselves to expert. With one superadmin
+        // that is unrecoverable without direct database access — nobody can
+        // delete a user or promote anyone back.
+        if (isSelf) {
+          throw new BadRequestException(
+            'You cannot change your own role. Ask another superadmin to do it.',
+          );
+        }
+        await this.assertNotLastSuperadmin(user, 'demote');
+      }
       user.role = input.role;
     }
-    if (input.isActive !== undefined) user.isActive = input.isActive;
+
+    if (input.isActive !== undefined && input.isActive !== user.isActive) {
+      if (!input.isActive) {
+        // Same lockout by a different route: disabling yourself, or the last
+        // superadmin, leaves nobody able to undo it.
+        if (isSelf) throw new BadRequestException('You cannot disable your own account.');
+        await this.assertNotLastSuperadmin(user, 'disable');
+      }
+      user.isActive = input.isActive;
+    }
     if (input.password) {
       if (input.password.length < 8) {
         throw new BadRequestException('Password must be at least 8 characters.');
@@ -97,15 +127,32 @@ export class UsersService implements OnModuleInit {
     return this.safe(await this.users.save(user));
   }
 
+  /**
+   * Refuse a change that would leave the system with no active superadmin.
+   * Counts only *active* ones — a disabled superadmin cannot unlock anything.
+   */
+  private async assertNotLastSuperadmin(user: User, verb: 'demote' | 'disable') {
+    if (user.role !== 'superadmin') return;
+    const remaining = await this.users.count({ where: { role: 'superadmin', isActive: true } });
+    if (remaining <= 1) {
+      throw new BadRequestException(
+        `Cannot ${verb} the last active superadmin — promote someone else first.`,
+      );
+    }
+  }
+
   async remove(id: number, actingUserId: number) {
     const user = await this.users.findOne({ where: { id } });
     if (!user) throw new NotFoundException('User not found.');
     if (user.id === actingUserId) {
       throw new BadRequestException('You cannot delete your own account.');
     }
-    const superadmins = await this.users.count({ where: { role: 'superadmin' } });
+    // Active only: a disabled superadmin cannot let anyone back in.
+    const superadmins = await this.users.count({
+      where: { role: 'superadmin', isActive: true },
+    });
     if (user.role === 'superadmin' && superadmins <= 1) {
-      throw new BadRequestException('Cannot delete the last superadmin.');
+      throw new BadRequestException('Cannot delete the last active superadmin.');
     }
     await this.users.remove(user);
     return { deleted: true, id };

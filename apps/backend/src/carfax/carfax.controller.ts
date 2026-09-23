@@ -12,6 +12,7 @@ import {
 import type { Response } from 'express';
 import { IsString, Length, Matches } from 'class-validator';
 import { CarfaxService } from './carfax.service';
+import { AuthUser, CurrentUser } from '../auth/decorators';
 
 class CollectCarfaxDto {
   @IsString()
@@ -26,8 +27,12 @@ export class CarfaxController {
 
   /** POST /api/carfax/collect?force=  body { vin } */
   @Post('collect')
-  collect(@Body() body: CollectCarfaxDto, @Query('force') force?: string) {
-    return this.carfax.collect(body.vin, force === 'true');
+  collect(
+    @Body() body: CollectCarfaxDto,
+    @Query('force') force?: string,
+    @CurrentUser() user?: AuthUser,
+  ) {
+    return this.carfax.collect(body.vin, force === 'true', user?.email);
   }
 
   /** GET /api/carfax/:vin/pdf → streams the stored PDF (inline for preview). */

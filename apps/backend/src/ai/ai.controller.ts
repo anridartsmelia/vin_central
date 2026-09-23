@@ -88,6 +88,20 @@ class ExportQueryDto {
   limit?: number;
 }
 
+/**
+ * A VIN in a path segment. Nothing downstream is harmed by a bad one, but
+ * answering a confident "everything is missing" for `%20` is worse than
+ * refusing it, and echoing a 300-character path back in an error is noise.
+ */
+const VIN_PARAM = /^[A-Za-z0-9]{6,17}$/;
+function assertVin(vin: string): string {
+  const v = (vin ?? '').trim();
+  if (!VIN_PARAM.test(v)) {
+    throw new BadRequestException('vin must be 6-17 alphanumeric characters.');
+  }
+  return v.toUpperCase();
+}
+
 @Controller('ai')
 export class AiController {
   constructor(
@@ -176,8 +190,9 @@ export class AiController {
     @Param('id', ParseIntPipe) id: number,
     @Query('lang') lang?: string,
     @Query('force') force?: string,
+    @CurrentUser() user?: AuthUser,
   ) {
-    return this.translations.ensure(id, lang || DEFAULT_LANG, force === 'true');
+    return this.translations.ensure(id, lang || DEFAULT_LANG, force === 'true', user?.email);
   }
 
   /** GET /api/ai/assessments/:id/feedback — every mark, plus my own review. */
@@ -212,12 +227,12 @@ export class AiController {
    */
   @Get('readiness/:vin')
   readinessFor(@Param('vin') vin: string) {
-    return this.readiness.forVin(vin);
+    return this.readiness.forVin(assertVin(vin));
   }
 
   /** GET /api/ai/latest/:vin — the newest completed assessment for a VIN. */
   @Get('latest/:vin')
   latest(@Param('vin') vin: string) {
-    return this.svc.latestFor(vin);
+    return this.svc.latestFor(assertVin(vin));
   }
 }

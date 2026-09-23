@@ -9,6 +9,7 @@ import { AutohelperbotRecord } from '../entities/autohelperbot-record.entity';
 import { CarfaxReport } from '../entities/carfax-report.entity';
 import { CopartLot } from '../entities/copart-lot.entity';
 import { IaaiLot } from '../entities/iaai-lot.entity';
+import { GatheringJob } from '../entities/gathering-job.entity';
 import { NhtsaDecode } from '../entities/nhtsa-decode.entity';
 import { ScrapeJob } from '../entities/scrape-job.entity';
 import { Vehicle } from '../entities/vehicle.entity';
@@ -30,7 +31,7 @@ import { AiProfileService } from './profile.service';
       AiAssessment, AiTranslation, AssessmentFeedback, AssessmentReview,
       Vehicle, CopartLot, IaaiLot,
       ApiAuctionsRecord, AutohelperbotRecord, CarfaxReport, VehicleAttribute,
-      NhtsaDecode, ScrapeJob,
+      NhtsaDecode, ScrapeJob, GatheringJob,
     ]),
     SettingsModule,
     CarfaxModule,
