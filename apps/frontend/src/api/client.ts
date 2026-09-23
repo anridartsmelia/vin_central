@@ -5,6 +5,7 @@ import type {
   AiAssessment, AiFeedbackState, AiFeedbackStats, AiMarkInput, AiReadiness,
   AiTranslation, Lang,
 } from './types';
+import type { ModuleOverrides } from '../ui/modules';
 
 /** Friendly error with the backend's message extracted. */
 export class ApiError extends Error {
@@ -152,10 +153,20 @@ export const api = {
 
   carfaxPdf: (vin: string) => reqBlob(`/carfax/${encodeURIComponent(vin)}/pdf`),
 
+  // ---- interface layout ----
+  // Readable by everyone: it decides what the report looks like. Writable by
+  // admins only, which the backend enforces — this is only the call.
+  layout: () => req<{ modules: ModuleOverrides }>(`/layout`),
+  setLayout: (modules: ModuleOverrides) =>
+    req<{ modules: ModuleOverrides }>(`/layout`, {
+      method: 'PATCH',
+      body: JSON.stringify({ modules }),
+    }),
+
   // ---- settings / spend cap ----
   settings: () => req<any>(`/settings`),
   spendStatus: () => req<any>(`/settings/spend`),
-  setSpendCap: (body: { monthlyUsd?: number; enabled?: boolean }) =>
+  setSpendCap: (body: { monthlyUsd?: number; perUserMonthlyUsd?: number; enabled?: boolean }) =>
     req<any>(`/settings/spend-cap`, { method: 'PATCH', body: JSON.stringify(body) }),
   setCriteria: (body: any) =>
     req<any>(`/settings/sourcing-criteria`, { method: 'PATCH', body: JSON.stringify(body) }),

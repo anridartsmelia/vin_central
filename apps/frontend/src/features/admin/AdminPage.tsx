@@ -3,11 +3,12 @@ import { api } from '../../api/client';
 import { timeAgo } from '../../lib/format';
 import { UsersPanel } from './UsersPanel';
 import { SettingsPanel } from './SettingsPanel';
+import { LayoutPanel } from './LayoutPanel';
 import { DiscoveryPanel } from './DiscoveryPanel';
 import { WorkersPanel } from './WorkersPanel';
 import { AiAssessmentsPanel } from '../ai/AiAssessmentsPanel';
 
-type Section = 'overview' | 'ai' | 'workers' | 'discovery' | 'users' | 'history' | 'settings';
+type Section = 'overview' | 'ai' | 'workers' | 'discovery' | 'users' | 'history' | 'settings' | 'layout';
 
 const num = (n: any) => Number(n ?? 0).toLocaleString();
 
@@ -80,6 +81,7 @@ export function AdminPage({ onSelectVin }: { onSelectVin: (vin: string) => void 
         <button className={`tab ${section === 'users' ? 'active' : ''}`} onClick={() => setSection('users')}>Users</button>
         <button className={`tab ${section === 'history' ? 'active' : ''}`} onClick={() => setSection('history')}>Search history</button>
         <button className={`tab ${section === 'settings' ? 'active' : ''}`} onClick={() => setSection('settings')}>Settings</button>
+        <button className={`tab ${section === 'layout' ? 'active' : ''}`} onClick={() => setSection('layout')}>Layout</button>
       </div>
 
       {section === 'overview' && (
@@ -175,6 +177,7 @@ export function AdminPage({ onSelectVin }: { onSelectVin: (vin: string) => void 
       {section === 'users' && <UsersPanel />}
 
       {section === 'settings' && <SettingsPanel />}
+      {section === 'layout' && <LayoutPanel />}
 
       {section === 'history' && (
         <>

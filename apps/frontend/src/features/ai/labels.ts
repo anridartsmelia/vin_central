@@ -194,6 +194,10 @@ const S = {
     'No Georgian translation yet — showing English.',
     'ქართული თარგმანი ჯერ არ არის — ნაჩვენებია ინგლისური.',
   ],
+  partialTranslation: [
+    'Only the reasoning is in Georgian on this older report — the rest is English.',
+    'ამ ძველ ანგარიშში მხოლოდ დასაბუთებაა ქართულად — დანარჩენი ინგლისურია.',
+  ],
   translateNow: ['Translate', 'თარგმნა'],
   retranslate: ['Re-translate', 'ხელახლა თარგმნა'],
   translationFailed: ['The translation failed.', 'თარგმნა ვერ მოხერხდა.'],

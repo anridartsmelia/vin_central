@@ -136,8 +136,8 @@ export function AiPanel({ vin }: { vin: string }) {
           >
             {running ? <><span className="spin" /> Assessing…</>
               : starting ? <><span className="spin" /> Starting…</>
-              : current ? 'Retry assessment'
-              : <><Spark size={15} /> Run AI assessment</>}
+              : current ? <>Retry assessment <span className="btn-cost">~$0.40</span></>
+              : <><Spark size={15} /> Run AI assessment <span className="btn-cost">~$0.40</span></>}
           </button>
         )}
         {readable && current && (

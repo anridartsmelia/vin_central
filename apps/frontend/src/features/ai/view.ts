@@ -102,6 +102,13 @@ export interface ReportView {
   lang: Lang;
   /** True when the Georgian on screen came from the translation pass. */
   translated: boolean;
+  /**
+   * True when *some* Georgian is on screen without a translation row — a v1
+   * assessment, whose `reasoning_ka` was generated inline before the
+   * translation pass existed. Without this the banner claimed the reader was
+   * looking at English while the reasoning underneath it was Georgian.
+   */
+  partiallyTranslated: boolean;
   guarantee: GuaranteeView | null;
   damage: DamageView | null;
   photos: string[];
@@ -127,6 +134,7 @@ export function buildView(
   return {
     lang,
     translated: lang === 'ka' && !!ka,
+    partiallyTranslated: lang === 'ka' && !ka && !!g?.reasoning_ka,
     photos: a.photoUrls ?? [],
     guarantee: g
       ? {

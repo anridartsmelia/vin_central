@@ -8,10 +8,17 @@ export function SettingsPanel() {
   const [spend, setSpend] = useState<any>(null);
   const [criteria, setCriteria] = useState<any>(null);
   const [capUsd, setCapUsd] = useState('');
+  const [perUserUsd, setPerUserUsd] = useState('');
   const [busy, setBusy] = useState(false);
 
   const load = () => {
-    api.spendStatus().then((s) => { setSpend(s); setCapUsd(String(s.capUsd)); }).catch(() => {});
+    api.spendStatus()
+      .then((s) => {
+        setSpend(s);
+        setCapUsd(String(s.capUsd));
+        setPerUserUsd(String(s.cap?.perUserMonthlyUsd ?? 0));
+      })
+      .catch(() => {});
     api.settings().then((s) => setCriteria(s.sourcingCriteria)).catch(() => {});
   };
   useEffect(load, []);
@@ -21,6 +28,7 @@ export function SettingsPanel() {
     try {
       await api.setSpendCap({
         monthlyUsd: Number(capUsd) || 0,
+        perUserMonthlyUsd: Number(perUserUsd) || 0,
         ...(enabled !== undefined ? { enabled } : {}),
       });
       toast.ok('Spend cap updated.');
@@ -49,7 +57,7 @@ export function SettingsPanel() {
       <div className="section-title"><h2>Spend cap</h2></div>
       <div className="card pad">
         <div className="kpis" style={{ marginBottom: 16 }}>
-          <div className="kpi"><span className="kpi-val">${spend.spentUsd.toFixed(2)}</span><span className="kpi-lbl">spent this month</span></div>
+          <div className="kpi"><span className="kpi-val">${spend.spentUsd.toFixed(2)}</span><span className="kpi-lbl">all sources, this month</span></div>
           <div className="kpi"><span className="kpi-val">${spend.capUsd}</span><span className="kpi-lbl">monthly cap</span></div>
           <div className="kpi"><span className="kpi-val">{spend.remainingUsd != null ? `$${spend.remainingUsd.toFixed(2)}` : '∞'}</span><span className="kpi-lbl">remaining</span></div>
           <div className="kpi"><span className={`kpi-val ${spend.blocked ? 'danger' : ''}`}>{spend.blocked ? 'BLOCKED' : 'OK'}</span><span className="kpi-lbl">paid calls</span></div>
@@ -70,11 +78,39 @@ export function SettingsPanel() {
             <span>Monthly cap (USD)</span>
             <input type="number" min={0} step="1" value={capUsd} onChange={(e) => setCapUsd(e.target.value)} style={{ width: 140 }} />
           </label>
+          {/* The shared cap alone could not stop one person consuming the whole
+              budget, and a single VIN search costs about a dollar. 0 = no
+              individual limit. */}
+          <label className="field" style={{ marginBottom: 0 }}>
+            <span>Per-person allowance (USD)</span>
+            <input type="number" min={0} step="1" value={perUserUsd}
+              onChange={(e) => setPerUserUsd(e.target.value)} style={{ width: 160 }}
+              title="Each user's own monthly ceiling. 0 means no individual limit." />
+          </label>
           <button className="btn btn-primary" disabled={busy} onClick={() => saveCap()}>Save cap</button>
           <button className="btn ghost" disabled={busy} onClick={() => saveCap(!spend.cap.enabled)}>
             {spend.cap.enabled ? 'Disable cap' : 'Enable cap'}
           </button>
         </div>
+
+        {spend.byUser?.length > 0 && (
+          <>
+            <div className="attr-name" style={{ marginTop: 16 }}>Spent this month, by person</div>
+            <dl className="facts">
+              {spend.byUser.map((u: any) => (
+                <div key={u.email} style={{ display: 'contents' }}>
+                  <dt>{u.email}</dt>
+                  <dd>
+                    ${u.usd.toFixed(2)}
+                    {spend.cap?.perUserMonthlyUsd
+                      ? ` of $${spend.cap.perUserMonthlyUsd}`
+                      : ''}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        )}
 
         {spend.bySource?.length > 0 && (
           <dl className="facts" style={{ marginTop: 14 }}>

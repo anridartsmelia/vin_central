@@ -1,11 +1,28 @@
 /* ============================================================
-   VIN Central — "Lot Marker" design system
-   Signal-orange marker on concrete neutrals.
+   VIN Central — "Deep Field"
    Display: Barlow Condensed · UI: IBM Plex Sans · Data: IBM Plex Mono
 
-   Status vocabulary — one meaning per color, never reused:
+   The direction, and why it is not neon-on-black. These people appraise a
+   physical wreck ten thousand kilometres away, from telemetry and machine
+   vision, and decide whether it is sound. That is already science-fictional —
+   but the honest metaphor is an orbital survey instrument reading returns
+   through glass, not street signage. So: a deep field with real depth rather
+   than flat black, cold instrument light, and an electric indigo for anything
+   the reader can act on.
+
+   The accent is indigo and not orange, and the choice is constrained rather
+   than free: green, amber and red are spoken for by the status vocabulary and
+   cyan is the instrument, which leaves the violet end of the wheel as the only
+   hue a primary action can own without borrowing a meaning it does not have.
+
+   EMISSION IS SEMANTIC. Only two things in this interface are allowed to
+   glow: something the system is actively reading, and the verdict. Everything
+   else sits in the dark and reflects. A tool where everything shines tells you
+   nothing about where to look.
+
+   Status vocabulary — one meaning per colour, never reused:
      --good  cleared / succeeded      --warn  partial
-     --bad   failed                   --live  in flight (never the brand color)
+     --bad   failed                   --live  in flight (never the brand colour)
    ============================================================ */
 :root {
   /* 'Noto Sans Georgian' sits in every stack: IBM Plex and Barlow have no
@@ -16,64 +33,75 @@
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-ka: 'Noto Sans Georgian', var(--font-ui);
 
-  --bg: #eef0f2;
+  /* --- light: a star chart. Cool paper, violet cast, same hues held darker
+     so a dense table stays readable and the printed sheet still works. --- */
+  --bg: #eceef6;
   --card: #ffffff;
-  --ink: #181c22;
-  --ink-soft: #4f5561;
-  --ink-faint: #7f8694;
-  --line: #dfe2e7;
-  --line-strong: #c4cad3;
+  --ink: #12141f;
+  --ink-soft: #4a4f66;
+  --ink-faint: #676d88;   /* 4.5:1 on card — muted, not unreadable */
+  --line: #dcdfec;
+  --line-strong: #bfc4da;
 
-  --brand: #d2440c;        /* lot-marker orange: fills, active states */
-  --brand-dark: #b0380a;   /* hover fill */
-  --brand-ink: #bc3c09;    /* brand-colored text/icons on bg or card */
+  --brand: #5340d6;        /* electric indigo: fills, active states */
+  --brand-dark: #4433b8;
+  --brand-ink: #4b38cd;    /* brand-coloured text on bg or card */
   --brand-contrast: #ffffff;
-  --brand-wash: #f9eae0;
+  --brand-wash: #e9e6fb;
 
-  --live: #0a7ea4;         /* scanning / gathering / running */
-  --live-wash: #e1f1f7;
-  --good: #17834a;
-  --good-wash: #e2f2e9;
-  --warn: #8f6e09;
-  --warn-wash: #f6efd6;
-  --bad: #c93540;
-  --bad-wash: #f9e9ea;
+  --live: #0d7d9c;         /* instrument light: scanning, gathering, running */
+  --live-wash: #dff0f6;
+  --good: #0f7d5c;
+  --good-wash: #ddf2ea;
+  --warn: #8a6510;
+  --warn-wash: #f7eedb;
+  --bad: #c22648;
+  --bad-wash: #fbe7ec;
 
-  --shadow-sm: 0 1px 2px rgba(24, 28, 34, 0.06);
-  --shadow-md: 0 6px 20px rgba(24, 28, 34, 0.10);
-  --shadow-lg: 0 20px 50px rgba(24, 28, 34, 0.24);
+  --glow: transparent;     /* emission is a dark-field affordance only */
+  --field: none;
+
+  --shadow-sm: 0 1px 2px rgba(18, 20, 31, 0.06);
+  --shadow-md: 0 6px 20px rgba(18, 20, 31, 0.10);
+  --shadow-lg: 0 20px 50px rgba(18, 20, 31, 0.22);
   --r-sm: 6px;
   --r: 10px;
   --r-lg: 14px;
-  --maxw: 1020px;
+  --maxw: 1120px;
 }
-/* Dark palette: applied when the OS prefers dark (unless the user forced light),
-   or when the user explicitly picks dark via the toggle (data-theme="dark"). */
+
+/* --- dark: the deep field. Blue-violet, never #000 — black has no distance
+   in it, and every surface above the ground has to read as nearer. --- */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #131417; --card: #1b1d21; --ink: #e8eaed; --ink-soft: #a4a9b3; --ink-faint: #707681;
-    --line: #292c32; --line-strong: #3a3f48;
-    --brand: #ff7233; --brand-dark: #ff8952; --brand-ink: #ff8a55; --brand-contrast: #1c0d05;
-    --brand-wash: #2f1c0f;
-    --live: #4cb9db; --live-wash: #12272e;
-    --good: #41bd75; --good-wash: #13291c;
-    --warn: #d0a337; --warn-wash: #2a2310;
-    --bad: #ef6570; --bad-wash: #2e161a;
-    --shadow-sm: 0 1px 2px rgba(0,0,0,.35); --shadow-md: 0 6px 20px rgba(0,0,0,.45);
-    --shadow-lg: 0 20px 50px rgba(0,0,0,.6);
+    --bg: #080a14; --card: #11142250; --ink: #e9ebf7; --ink-soft: #a3a8c6; --ink-faint: #838ab0;
+    --line: #1e2236; --line-strong: #323856;
+    --brand: #7b61ff; --brand-dark: #9482ff; --brand-ink: #a294ff; --brand-contrast: #0a0720;
+    --brand-wash: #1a1540;
+    --live: #38d4ea; --live-wash: #0b2630;
+    --good: #2fd39f; --good-wash: #0a2a24;
+    --warn: #f3b63f; --warn-wash: #2a2110;
+    --bad: #ff4f70; --bad-wash: #2e1020;
+    --glow: 0 0 22px -6px currentColor;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.5); --shadow-md: 0 10px 30px rgba(0,0,0,.55);
+    --shadow-lg: 0 24px 60px rgba(0,0,0,.7);
   }
 }
 :root[data-theme='dark'] {
-  --bg: #131417; --card: #1b1d21; --ink: #e8eaed; --ink-soft: #a4a9b3; --ink-faint: #707681;
-  --line: #292c32; --line-strong: #3a3f48;
-  --brand: #ff7233; --brand-dark: #ff8952; --brand-ink: #ff8a55; --brand-contrast: #1c0d05;
-  --brand-wash: #2f1c0f;
-  --live: #4cb9db; --live-wash: #12272e;
-  --good: #41bd75; --good-wash: #13291c;
-  --warn: #d0a337; --warn-wash: #2a2310;
-  --bad: #ef6570; --bad-wash: #2e161a;
-  --shadow-sm: 0 1px 2px rgba(0,0,0,.35); --shadow-md: 0 6px 20px rgba(0,0,0,.45);
-  --shadow-lg: 0 20px 50px rgba(0,0,0,.6);
+  --bg: #080a14; --card: #111422; --ink: #e9ebf7; --ink-soft: #a3a8c6; --ink-faint: #838ab0;
+  --line: #1e2236; --line-strong: #323856;
+  --brand: #7b61ff; --brand-dark: #9482ff; --brand-ink: #a294ff; --brand-contrast: #0a0720;
+  --brand-wash: #1a1540;
+  --live: #38d4ea; --live-wash: #0b2630;
+  --good: #2fd39f; --good-wash: #0a2a24;
+  --warn: #f3b63f; --warn-wash: #2a2110;
+  --bad: #ff4f70; --bad-wash: #2e1020;
+  --glow: 0 0 22px -6px currentColor;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,.5); --shadow-md: 0 10px 30px rgba(0,0,0,.55);
+  --shadow-lg: 0 24px 60px rgba(0,0,0,.7);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) { --card: #111422; }
 }
 
 * { box-sizing: border-box; }
@@ -82,11 +110,15 @@ body {
   margin: 0;
   font-family: var(--font-ui);
   background: var(--bg);
-  /* faint yard-grid texture behind the cards */
+  /* The field. Light keeps the yard grid — a star chart is still ruled paper.
+     Dark replaces it with distance: two slow nebulae and a sparse star layer,
+     so surfaces above the ground have something to be above. Gradients only,
+     no image, no extra request. */
   background-image: radial-gradient(color-mix(in srgb, var(--ink) 6%, transparent) 1px, transparent 1px);
   background-size: 26px 26px;
+  background-attachment: fixed;
   color: var(--ink);
-  font-size: 14.5px;
+  font-size: 15.5px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
@@ -273,7 +305,7 @@ h1, h2, .brandname {
   background: var(--card); border: 1px solid var(--line); border-radius: var(--r);
   box-shadow: var(--shadow-sm); overflow: hidden;
 }
-.card.pad { padding: 16px; }
+.card.pad { padding: 22px; }
 .searchmini {
   display: flex; align-items: center; gap: 8px; background: var(--card);
   border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 14px; box-shadow: var(--shadow-sm);
@@ -282,7 +314,7 @@ h1, h2, .brandname {
 
 /* ---------- Vehicle rows ---------- */
 .vrow {
-  display: flex; align-items: center; gap: 14px; padding: 12px 16px; cursor: pointer;
+  display: flex; align-items: center; gap: 18px; padding: 17px 20px; cursor: pointer;
   border-bottom: 1px solid var(--line);
   transition: background .1s ease-out, box-shadow .1s ease-out;
 }
@@ -292,20 +324,27 @@ h1, h2, .brandname {
   box-shadow: inset 2px 0 0 var(--brand);
 }
 .vrow .avatar {
-  width: 40px; height: 40px; border-radius: var(--r-sm); flex: none; display: grid; place-items: center;
+  width: 44px; height: 44px; border-radius: var(--r-sm); flex: none; display: grid; place-items: center;
   background: var(--line); color: var(--ink-soft); font-weight: 600; font-size: 13px;
   font-family: var(--font-mono);
 }
 .vrow .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vrow .vin { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-faint); letter-spacing: .04em; }
+.vrow .vin { font-family: var(--font-mono); font-size: 12px; margin-top: 3px; color: var(--ink-faint); letter-spacing: .04em; }
 .vrow .grow { flex: 1; min-width: 0; }
-.badges { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+.badges { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .badge {
-  font-size: 10px; font-weight: 600; padding: 3px 8px; border-radius: 4px;
+  font-size: 10.5px; font-weight: 600; padding: 4px 9px; border-radius: 5px;
   background: var(--line); color: var(--ink-soft);
   font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .05em;
 }
-.badge.on { background: var(--good-wash); color: var(--good); }
+/* Neutral, not green. These say what we hold about a car, and green is
+   spoken for: it means "cleared / succeeded". A row of green chips on every
+   car made the status vocabulary meaningless at a glance. */
+.badge.on {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink-soft);
+  border: 1px solid color-mix(in srgb, var(--line-strong) 60%, transparent);
+}
 .chev { color: var(--ink-faint); flex: none; }
 @media (max-width: 560px) { .vrow .badges { display: none; } }
 
@@ -384,7 +423,7 @@ h1, h2, .brandname {
 .scrim { position: fixed; inset: 0; background: color-mix(in srgb, #0b0d10 45%, transparent); z-index: 40; animation: fade .15s ease-out; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 .drawer {
-  position: fixed; top: 0; right: 0; height: 100%; width: min(600px, 96vw); z-index: 41;
+  position: fixed; top: 0; right: 0; height: 100%; width: min(680px, 96vw); z-index: 41;
   background: var(--bg); box-shadow: var(--shadow-lg); display: flex; flex-direction: column;
   border-left: 1px solid var(--line);
   animation: slidein .2s cubic-bezier(.2, 0, 0, 1);
@@ -406,22 +445,26 @@ h1, h2, .brandname {
   transition: color .12s ease-out, border-color .12s ease-out;
 }
 .iconbtn:hover { color: var(--ink); border-color: var(--ink-faint); }
-.drawer-body { overflow-y: auto; padding: 18px 20px 40px; }
-@media (max-width: 480px) { .drawer-body { padding: 14px 14px 40px; } .drawer-top { padding: 12px 14px; } }
+.drawer-body { overflow-y: auto; padding: 24px 26px 56px; }
+@media (max-width: 480px) { .drawer-body { padding: 16px 16px 44px; } .drawer-top { padding: 14px 16px; } }
 
 /* ---------- Detail blocks ---------- */
 .block {
   background: var(--card); border: 1px solid var(--line); border-radius: var(--r);
-  padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow-sm);
+  padding: 20px; margin-bottom: 18px; box-shadow: var(--shadow-sm);
 }
 .block h4 {
-  margin: 0 0 12px; font-size: 10.5px; letter-spacing: .12em;
+  margin: 0 0 15px; font-size: 10.5px; letter-spacing: .12em;
   display: flex; align-items: center; gap: 8px;
 }
 .block h4 .muted { letter-spacing: 0; }
-.facts { display: grid; grid-template-columns: 130px 1fr; gap: 8px 14px; font-size: 13.5px; }
+/* A line under a block's controls saying what pressing them does. Sits below
+   rather than above: the buttons are labelled well enough to act on, and
+   anyone who needs the sentence is already looking for it. */
+.block-hint { margin: 12px 0 0; font-size: 12.5px; color: var(--ink-faint); }
+.facts { display: grid; grid-template-columns: 150px 1fr; gap: 11px 18px; font-size: 14px; }
 .facts dt { color: var(--ink-soft); }
-.facts dd { margin: 0; font-weight: 500; font-family: var(--font-mono); font-size: 13px; }
+.facts dd { margin: 0; font-weight: 500; font-family: var(--font-mono); font-size: 13.5px; }
 .bidbig { font-size: 26px; font-weight: 600; letter-spacing: -.01em; font-family: var(--font-mono); }
 .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
 .photos img {
@@ -434,11 +477,11 @@ h1, h2, .brandname {
 /* ---------- Actions + provenance rows ---------- */
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .attr {
-  display: grid; grid-template-columns: 130px 1fr; gap: 8px 12px; padding: 7px 0;
-  border-top: 1px solid var(--line); align-items: start;
+  display: grid; grid-template-columns: 150px 1fr; gap: 10px 18px; padding: 13px 0;
+  border-top: 1px solid var(--line); align-items: baseline;
 }
 .attr:first-of-type { border-top: none; }
-.attr-name { color: var(--ink-soft); font-size: 13px; padding-top: 2px; }
+.attr-name { color: var(--ink-soft); font-size: 13.5px; }
 .attr-vals { display: flex; flex-wrap: wrap; gap: 6px; }
 .srcpill {
   font-size: 12px; padding: 3px 9px; border-radius: 4px; background: var(--bg);
@@ -557,7 +600,7 @@ h1, h2, .brandname {
 .nav .brandname { font-size: 19px; font-weight: 700; letter-spacing: .04em; }
 @media (max-width: 720px) { .nav .brandname { display: none; } }
 
-/* Nav tabs read as lane markers: an orange rule under the active lane. */
+/* Nav tabs read as lane markers: a rule in the accent under the active lane. */
 .nav .tabs {
   display: flex; gap: 2px; background: transparent; border: none; padding: 0;
   margin-left: 12px; align-self: stretch; align-items: stretch; min-width: 0;
@@ -803,10 +846,10 @@ h1, h2, .brandname {
 .card:has(> .mtable) { overflow-x: auto; }
 .mtable { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 540px; }
 .mtable th {
-  text-align: left; padding: 9px 14px; font-size: 9.5px; letter-spacing: .12em;
+  text-align: left; padding: 12px 16px; font-size: 10px; letter-spacing: .1em;
   border-bottom: 1px solid var(--line-strong);
 }
-.mtable td { padding: 10px 14px; border-top: 1px solid var(--line); }
+.mtable td { padding: 14px 16px; border-top: 1px solid var(--line); line-height: 1.5; }
 .mtable tbody tr:first-child td { border-top: none; }
 .mtable tbody tr { transition: background .1s ease-out, box-shadow .1s ease-out; }
 .mtable tbody tr:hover { background: color-mix(in srgb, var(--brand-wash) 40%, transparent); }
@@ -1275,13 +1318,17 @@ h1, h2, .brandname {
   :root:not([data-theme='light']),
   :root[data-theme='dark'],
   :root[data-theme='light'] {
-    --bg: #ffffff; --card: #ffffff; --ink: #181c22; --ink-soft: #4f5561; --ink-faint: #6c7280;
-    --line: #d7dade; --line-strong: #b6bcc4;
-    --brand: #d2440c; --brand-ink: #a83407; --brand-wash: #f9eae0; --brand-contrast: #ffffff;
-    --live: #0a7ea4; --live-wash: #eef6f9;
-    --good: #146b3d; --good-wash: #eef6f1;
-    --warn: #7a5e08; --warn-wash: #f8f3e2;
-    --bad: #a92b35;  --bad-wash: #fbeef0;
+    /* Paper: the light palette held a shade darker, because ink on white has
+       no backlight to help it. Same hues as the screen so a printed guarantee
+       is recognisably the same product. */
+    --bg: #ffffff; --card: #ffffff; --ink: #12141f; --ink-soft: #454a60; --ink-faint: #5f6479;
+    --line: #d5d8e4; --line-strong: #b4b9cc;
+    --brand: #4b38cd; --brand-ink: #3d2cab; --brand-wash: #eceafc; --brand-contrast: #ffffff;
+    --live: #0b6b86; --live-wash: #eef6f9;
+    --good: #0c6a4e; --good-wash: #eef6f2;
+    --warn: #74550c; --warn-wash: #f8f3e2;
+    --bad: #a81f3c;  --bad-wash: #fbeef1;
+    --glow: none;
     --shadow-sm: none; --shadow-md: none; --shadow-lg: none;
   }
   /* The modal locks body scrolling while it is open; left in place, that
@@ -1341,3 +1388,449 @@ h1, h2, .brandname {
   background: var(--bad-wash); color: var(--bad); border-radius: var(--r-sm);
 }
 .ai-ready-note .linkbtn { color: inherit; text-decoration: underline; }
+
+/* A source value we do not trust at face value (a $0 price, a 1-mile odometer).
+   Amber, not red: the source really did say it — it just should not be read
+   as a fact. The tooltip carries the reason. */
+.srcpill.doubtful { color: var(--warn); }
+
+/* ---------- mobile: the report modal ----------
+   At 375px the header laid out as one word per line and pushed Export PDF and
+   the close button off-screen, so the only way out of a report was Escape —
+   which used to close the vehicle drawer with it. */
+@media (max-width: 560px) {
+  .ai-modal-top {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas: 'id close' 'tools tools';
+    gap: 8px 10px;
+    align-items: start;
+  }
+  .ai-modal-id { grid-area: id; min-width: 0; }
+  /* Close gets its own cell in the top row so it can never be pushed out. */
+  .ai-modal-tools { grid-area: tools; flex-wrap: wrap; gap: 6px; }
+  .ai-modal-tools > .iconbtn {
+    grid-area: close;
+    position: absolute; top: 12px; right: 12px;
+  }
+  .ai-modal-top { position: relative; }
+  .ai-modal-top h2 {
+    font-size: 19px; line-height: 1.15;
+    /* Long vehicle names were breaking mid-word into a column of fragments. */
+    overflow-wrap: anywhere; hyphens: none;
+  }
+  .ai-modal-eyebrow { font-size: 9.5px; letter-spacing: .1em; }
+  /* The timestamp was wrapping to one token per line ("Sep / 7, / 2026, ..."). */
+  .ai-modal-meta > span { white-space: nowrap; }
+  .ai-modal-meta { gap: 3px 8px; font-size: 11.5px; }
+  .ai-langsw { padding: 1px 4px 1px 6px; }
+  .ai-langsw button { padding: 4px 6px; font-size: 11.5px; }
+  .ai-modal-tools .btn { padding: 6px 10px; font-size: 12px; }
+  .ai-verdict { flex-direction: column; gap: 12px; }
+  .ai-doll { min-width: 0; width: 100%; }
+}
+
+/* The mobile nav already scrolls with a snap and a right-edge fade, in the
+   `max-width: 620px` block above. An earlier attempt to make all three tabs fit
+   outright is not here on purpose: at 375px they need 209px against 126px
+   available, and buying that back means ~11px tab text, which is worse than a
+   scrollable strip with a fade — the standard pattern, and already in place. */
+
+}
+
+/* Price on a button that spends money. Quiet — it is a fact the user should
+   have before clicking, not a warning. The exact amount lands on the spend
+   ledger; this is the order of magnitude. */
+.btn-cost {
+  margin-left: 6px; padding: 1px 5px; border-radius: 4px;
+  font: 600 10.5px/1.5 var(--font-mono); letter-spacing: .02em;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  opacity: .85;
+}
+
+/* ============================================================
+   MOTION
+   Functional only: motion here answers "what just changed?" and
+   "what is behind this?" — never atmosphere. Two durations and one
+   curve, so everything that moves feels like the same hand.
+   ============================================================ */
+:root {
+  --t-quick: 120ms;              /* state flips: a mark, a toggle */
+  --t-settle: 260ms;             /* disclosure, arrival, dismissal */
+  --ease: cubic-bezier(.2, .7, .3, 1);
+}
+
+@keyframes vc-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes vc-open { from { opacity: 0; transform: scaleY(.96); } to { opacity: 1; transform: none; } }
+@keyframes vc-sweep { from { background-position: 180% 0; } to { background-position: -80% 0; } }
+
+/* Anyone who has asked for less motion gets none of it. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- glossary term ----------
+   The one decoration allowed mid-sentence: a dotted rule in the accent under
+   a word that has more behind it. It borrows the accent rather than inventing
+   a colour, because "there is something here" is the same promise a button
+   makes. */
+.term {
+  display: inline; padding: 0; border: 0; background: none; cursor: help;
+  color: inherit; font: inherit; text-align: left;
+  text-decoration: underline dotted var(--brand-ink);
+  text-underline-offset: 3px; text-decoration-thickness: 1.5px;
+  transition: color var(--t-quick) var(--ease);
+}
+.term:hover, .term.on, .term:focus-visible { color: var(--brand-ink); }
+.term:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 2px; }
+
+.termbubble {
+  position: fixed; z-index: 240; width: min(320px, 82vw);
+  padding: 11px 13px; border-radius: var(--r);
+  background: var(--ink); color: var(--card);
+  box-shadow: var(--shadow-md);
+  animation: vc-rise var(--t-settle) var(--ease);
+}
+.termbubble b { display: block; font-size: 12.5px; letter-spacing: .01em; margin-bottom: 4px; }
+.termbubble p { margin: 0; font-size: 12.5px; line-height: 1.55; opacity: .82; }
+.termbubble::after {
+  content: ''; position: absolute; left: 14px; width: 9px; height: 9px;
+  background: var(--ink); transform: rotate(45deg);
+}
+.termbubble:not(.above)::after { top: -4px; }
+.termbubble.above::after { bottom: -4px; }
+
+/* ---------- the agreement strip ----------
+   One value, and a quiet mark saying how many sources back it. Agreement
+   is not information, so it stays small; disagreement is the only state
+   that earns a control. */
+.sv { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sv-val { font-weight: 600; }
+.sv > svg { color: var(--good); flex: none; }
+.sv.doubt > svg { color: var(--warn); }
+.sv.doubt .sv-val { color: var(--warn); }
+.sv-note {
+  font-size: 11px; color: var(--ink-faint); letter-spacing: .01em;
+  border-bottom: 1px dotted var(--line-strong); cursor: default;
+}
+.sv-toggle {
+  display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+  padding: 2px 7px; border-radius: 999px; border: 1px solid transparent;
+  background: var(--warn-wash); color: var(--warn);
+  font: 600 11px/1.4 var(--font-ui);
+  transition: border-color var(--t-quick) var(--ease);
+}
+.sv-toggle:hover { border-color: var(--warn); }
+.sv-toggle svg:last-child { transition: transform var(--t-quick) var(--ease); }
+.sv-toggle.on svg:last-child { transform: rotate(90deg); }
+.sv-breakdown {
+  display: flex; flex-direction: column; gap: 1px; width: 100%; margin-top: 5px;
+  animation: vc-open var(--t-settle) var(--ease); transform-origin: top;
+}
+.sv-row {
+  display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: baseline;
+  padding: 4px 8px; border-radius: 4px; background: var(--bg); font-size: 12px;
+}
+.sv-row b { font-weight: 500; color: var(--ink-faint); }
+.sv-row span { font-family: var(--font-mono); font-size: 11.5px; }
+.sv-row.doubt span { color: var(--warn); }
+.sv-row em { font-style: normal; color: var(--warn); }
+
+/* ---------- folded section ----------
+   The heading is the control. A closed fold has to say what is inside, or the
+   reader opens it to find out whether they needed to — which costs more than
+   leaving it open would have. */
+.block.fold { padding: 0; overflow: hidden; }
+.fold-head {
+  display: flex; align-items: center; gap: 10px; width: 100%; cursor: pointer;
+  padding: 16px 20px; border: 0; background: none; text-align: left; color: inherit;
+  transition: background var(--t-quick) var(--ease);
+}
+.fold-head:hover { background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.fold-head > svg:first-child { color: var(--ink-faint); flex: none; }
+.fold-title {
+  font: 600 11px/1 var(--font-ui); letter-spacing: .09em; text-transform: uppercase;
+  color: var(--ink-soft); flex: none;
+}
+.fold-badge {
+  padding: 1px 7px; border-radius: 999px; background: var(--bg);
+  font: 600 11px/1.6 var(--font-mono); color: var(--ink-faint);
+}
+.fold-hint {
+  flex: 1; min-width: 0; font-size: 12.5px; color: var(--ink-faint);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fold-head > svg:last-child {
+  flex: none; color: var(--ink-faint);
+  transition: transform var(--t-settle) var(--ease);
+}
+.fold.open .fold-head > svg:last-child { transform: rotate(90deg); }
+.fold.open .fold-hint { opacity: 0; }
+.fold-body {
+  padding: 0 20px 20px;
+  animation: vc-open var(--t-settle) var(--ease); transform-origin: top;
+}
+.ka .fold-title, [data-lang='ka'] .fold-title { text-transform: none; letter-spacing: .02em; font-size: 12px; }
+
+/* ---------- language switch in the header ---------- */
+.langsw { display: inline-flex; align-items: center; gap: 1px; }
+.langsw button {
+  cursor: pointer; border: 0; background: none; color: var(--ink-faint);
+  font: 600 11.5px/1 var(--font-ui); padding: 6px 7px; border-radius: 5px;
+  transition: color var(--t-quick) var(--ease), background var(--t-quick) var(--ease);
+}
+.langsw button:hover { color: var(--ink); }
+.langsw button.on { background: var(--ink); color: var(--card); }
+
+/* Georgian is taller than Latin at the same size and has no small caps, so
+   the condensed uppercase treatment the Latin UI leans on has to relax. */
+[data-lang='ka'] { --font-ui: 'Noto Sans Georgian', 'IBM Plex Sans', -apple-system, sans-serif; }
+[data-lang='ka'] .eyebrow,
+[data-lang='ka'] .section-title h2,
+[data-lang='ka'] .block h4 { letter-spacing: .02em; text-transform: none; }
+[data-lang='ka'] .hero h1 { letter-spacing: .01em; }
+
+/* ---------- report: a block an admin chose to fold ----------
+   Nothing ships folded, so none of this is on screen in the default layout.
+   It exists for the one block someone decides is noise for their team. */
+.ai-sec-toggle {
+  display: flex; align-items: center; gap: 7px; width: 100%; cursor: pointer;
+  padding: 0; border: 0; background: none; color: inherit; font: inherit;
+  letter-spacing: inherit; text-transform: inherit; text-align: left;
+}
+.ai-sec-toggle > svg {
+  flex: none; color: var(--ink-faint);
+  transition: transform var(--t-settle) var(--ease);
+}
+.ai-sec.open .ai-sec-toggle > svg { transform: rotate(90deg); }
+.ai-sec-foldable:not(.open) { margin-top: 14px; }
+.ai-sec-foldable.open .ai-sec-content {
+  animation: vc-open var(--t-settle) var(--ease); transform-origin: top;
+}
+
+@media print {
+  /* The sheet is the record of a decision, so nothing stays folded on paper.
+     The content is in the DOM either way — only `hidden` is overridden. */
+  .ai-sec-content[hidden] { display: block !important; }
+  .ai-sec-toggle > svg { display: none !important; }
+}
+
+/* ---------- report: the reasoning ----------
+   The argument behind the verdict, and the only sustained prose in the
+   product. Everything here is about reading a paragraph rather than scanning
+   a field: a measure the eye can track, a lead that carries the answer, and
+   leading loose enough to hold 450 characters without closing up. */
+/* The measure, set in em because `ch` lies here: `ch` is the width of the "0"
+   glyph, and in IBM Plex Sans a zero is far wider than an average lowercase
+   letter, so a 66ch column measured 94 characters a line — outside the range
+   anyone reads comfortably, and barely narrower than no limit at all. 30em
+   measures 66. Verify by measuring, not by trusting the unit. */
+.ai-reason { max-width: 30em; }
+/* Georgian needs a wider column for the same reading comfort. Mkhedruli
+   glyphs are about a third wider than Latin lowercase and Georgian words are
+   longer, so the same 465px column that fits 11 English words fits 6 Georgian
+   ones — and it is the return sweeps, not the characters, that tire a reader.
+   38em lands near 8, which is as wide as this panel can give without losing
+   the measure entirely. */
+:root[data-lang='ka'] .ai-reason { max-width: 38em; }
+.ai-reason-lead {
+  margin: 0 0 18px;
+  font-size: 1.18em; font-weight: 500; line-height: 1.42;
+  color: var(--ink); letter-spacing: -0.008em;
+  /* The lead is one clause; balancing stops it breaking to a single orphan
+     word, which on a two-line answer is most of what you notice about it. */
+  text-wrap: balance;
+}
+/* The run-in: same size as the prose it belongs to, carried by weight and ink
+   alone. Making it bigger would break the line it is grammatically part of. */
+.ai-reason-runin { font-weight: 600; color: var(--ink); }
+/* A step larger than the rest of the report. Everything else on this page is
+   scanned — a value, a code, a row — and 14px is right for scanning. This is
+   the only block that gets read start to finish. */
+.ai-reason .ai-para { max-width: none; font-size: 15px; line-height: 1.72; margin: 0 0 15px; }
+.ai-reason .ai-para:last-child { margin-bottom: 0; }
+
+@media print {
+  /* Paper is wider than the panel, so the column can open up — but not to the
+     full page: at 11pt the text block would run past ninety characters, which
+     is worse on paper than on screen because there is no scrolling to break
+     it up. Both selectors are listed because the Georgian rule above outranks
+     a bare `.ai-reason` here — a media query adds no specificity. */
+  .ai-reason,
+  :root[data-lang='ka'] .ai-reason { max-width: 36em; }
+  .ai-reason-lead { font-size: 1.08em; margin-bottom: 12px; }
+  .ai-reason .ai-para { font-size: 11pt; line-height: 1.5; margin-bottom: 9px; }
+}
+
+/* ============================================================
+   THE FIELD
+   Depth, reserved for the dark theme. Light stays a ruled chart.
+   ============================================================ */
+[data-theme='dark'] body,
+:root:not([data-theme='light']) body {
+  background-image:
+    /* Stars: irregular offsets and three sizes, so the eye reads a field
+       rather than a pattern. A regular grid of dots is a texture; this is
+       supposed to be distance. */
+    radial-gradient(1.6px 1.6px at 18% 22%, rgba(233,235,247,.85), transparent 100%),
+    radial-gradient(1.2px 1.2px at 72% 13%, rgba(233,235,247,.62), transparent 100%),
+    radial-gradient(1px 1px   at 41% 67%, rgba(233,235,247,.50), transparent 100%),
+    radial-gradient(1.4px 1.4px at 88% 49%, rgba(200,230,255,.55), transparent 100%),
+    radial-gradient(1px 1px   at 9% 79%,  rgba(233,235,247,.42), transparent 100%),
+    radial-gradient(1px 1px   at 57% 88%, rgba(203,214,255,.44), transparent 100%),
+    radial-gradient(1.2px 1.2px at 31% 8%, rgba(233,235,247,.48), transparent 100%),
+    radial-gradient(1px 1px   at 95% 78%, rgba(233,235,247,.38), transparent 100%),
+    /* Three clouds, and no more. Cyan is the instrument, indigo is the thing
+       you can act on, and the deep blue between them is distance. */
+    radial-gradient(1100px 620px at 82% -12%, rgba(56,212,234,.16), transparent 68%),
+    radial-gradient(900px 560px at 2% 108%, rgba(123,97,255,.20), transparent 68%),
+    radial-gradient(1200px 700px at 44% 46%, rgba(40,72,170,.14), transparent 70%),
+    radial-gradient(color-mix(in srgb, var(--ink) 3%, transparent) 1px, transparent 1px);
+  background-size:
+    100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%,
+    100% 100%, 100% 100%, 100% 100%, 26px 26px;
+  background-attachment: fixed;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) body { background-image:
+    radial-gradient(color-mix(in srgb, var(--ink) 6%, transparent) 1px, transparent 1px);
+    background-size: 26px 26px; }
+}
+
+/* Cards float above the field rather than sitting on it. */
+[data-theme='dark'] .card,
+:root:not([data-theme='light']) .card {
+  backdrop-filter: blur(6px);
+  border-color: color-mix(in srgb, var(--line) 80%, transparent);
+}
+
+/* ---------- emission ----------
+   Two things glow, and nothing else: what the system is reading right now,
+   and the verdict. Anything more and the interface stops pointing anywhere. */
+[data-theme='dark'] .spin,
+:root:not([data-theme='light']) .spin { box-shadow: var(--glow); color: var(--live); }
+
+[data-theme='dark'] .ai-verdict.good  h2,
+[data-theme='dark'] .ai-verdict.warn  h2,
+[data-theme='dark'] .ai-verdict.bad   h2,
+:root:not([data-theme='light']) .ai-verdict.good h2,
+:root:not([data-theme='light']) .ai-verdict.warn h2,
+:root:not([data-theme='light']) .ai-verdict.bad  h2 { text-shadow: 0 0 28px currentColor; }
+
+[data-theme='dark'] .ai-meter-fill,
+:root:not([data-theme='light']) .ai-meter-fill { box-shadow: var(--glow); }
+
+[data-theme='dark'] .btn-primary,
+:root:not([data-theme='light']) .btn-primary {
+  box-shadow: 0 0 24px -10px var(--brand);
+}
+
+/* The live dot is the instrument saying it is still reading. */
+[data-theme='dark'] .ai-steps li.running .ai-dot,
+:root:not([data-theme='light']) .ai-steps li.running .ai-dot { box-shadow: 0 0 12px var(--live); }
+
+/* Print is paper: no field, no emission. */
+@media print {
+  body { background-image: none !important; }
+  .ai-verdict h2, .ai-meter-fill, .btn-primary, .spin { text-shadow: none !important; box-shadow: none !important; }
+}
+
+
+/* ============================================================
+   BREATHING ROOM
+   The interface was legible but airless: every component packed
+   to its edges, so nothing had a shape and the eye had nowhere
+   to rest. These are the second pass, applied where measuring
+   the rendered page showed rows still colliding.
+   ============================================================ */
+body { line-height: 1.55; }
+
+/* Sections need to read as separate things, not a continuous sheet. */
+.section-title { margin: 38px 0 16px; }
+.container { padding-top: 26px; padding-bottom: 64px; }
+
+/* The report: eleven blocks on one scroll, so the gaps do the grouping. */
+.ai-sec { margin-top: 32px; }
+.ai-sec h3 { margin-bottom: 14px; }
+.ai-para { line-height: 1.65; margin: 0 0 12px; }
+.ai-modal-body { padding: 28px 28px 72px; }
+.ai-verdict { padding: 24px 26px; gap: 28px; }
+.ai-codes { gap: 8px; }
+.ai-code { padding: 5px 11px; font-size: 11.5px; }
+.ai-callout { padding: 14px 16px; line-height: 1.6; }
+.ai-list li + li { margin-top: 8px; }
+
+/* Damage and doll tables carry long evidence sentences; 10.5px rows of it
+   were a wall. */
+.ai-table { font-size: 13px; }
+.ai-table td { padding: 13px 14px; line-height: 1.55; }
+.ai-table th { padding: 11px 14px; }
+
+/* The agreement strip sits inside attribute rows — give it its own line
+   when the value is long rather than wrapping mid-phrase. */
+.sv { gap: 8px; row-gap: 6px; }
+.sv-row { padding: 7px 10px; }
+
+/* Filters and toolbars */
+.chips-row { gap: 8px; }
+.fchip { padding: 7px 14px; }
+
+/* Empty states are a moment, not a line of text. */
+.empty { padding: 44px 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.empty .big { margin-bottom: 6px; color: var(--ink-faint); }
+.empty b { font-size: 16px; font-weight: 600; }
+.empty span { color: var(--ink-faint); max-width: 34ch; }
+.empty .btn { margin-top: 10px; }
+
+/* Print stays tight: paper is expensive and the sheet should not run long. */
+@media print {
+  .ai-sec { margin-top: 20px; }
+  .ai-modal-body { padding: 0; }
+  .ai-table td { padding: 5px 7px; }
+  .container { padding: 0; }
+}
+
+
+/* ---------- admin: the module list ----------
+   A row per interface block, reading left to right as a sentence: this is
+   number three, it is called Reasoning, it is shown, it is open, and here is
+   how to move it. The order number is part of the row rather than implied by
+   position, because the person reading it is about to change the position. */
+.modlist { list-style: none; margin: 0; padding: 0; }
+.modlist > li {
+  display: flex; align-items: center; gap: 14px;
+  padding: 11px 0; border-top: 1px solid var(--line);
+}
+.modlist > li:first-child { border-top: 0; }
+/* A hidden block stays legible — you have to be able to read the name of the
+   thing you are about to turn back on. */
+.modlist > li.off .modlist-main { opacity: .55; }
+.modlist-ord {
+  flex: none; width: 24px; text-align: right;
+  font-family: var(--font-mono); font-size: 12px; color: var(--ink-faint);
+}
+.modlist-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.modlist-main > b { font-size: 14px; font-weight: 500; }
+.modlist-main > .muted { font-size: 12.5px; }
+.modlist-sw {
+  flex: none; display: flex; align-items: center; gap: 6px;
+  font-size: 12.5px; color: var(--ink-soft); cursor: pointer; user-select: none;
+}
+.modlist-sw input { cursor: pointer; }
+.modlist-sw:has(input:disabled) { opacity: .45; cursor: default; }
+.modlist-sw:has(input:disabled) input { cursor: default; }
+.modlist-move { flex: none; display: flex; gap: 4px; }
+.btn.sm { padding: 3px 9px; font-size: 13px; line-height: 1.2; }
+
+@media (max-width: 720px) {
+  /* The switches wrap under the name rather than squeezing it to nothing. */
+  .modlist > li { flex-wrap: wrap; row-gap: 8px; }
+  .modlist-main { flex-basis: 100%; order: -1; padding-left: 38px; }
+  .modlist-ord { order: -2; }
+}

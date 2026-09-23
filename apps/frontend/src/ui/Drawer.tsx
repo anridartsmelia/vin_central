@@ -1,5 +1,6 @@
-import { useEffect, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { Close } from './icons';
+import { useOverlay } from './useOverlay';
 
 export function Drawer({
   title,
@@ -12,15 +13,9 @@ export function Drawer({
   onClose: () => void;
   children: ReactNode;
 }) {
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', esc);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', esc);
-      document.body.style.overflow = '';
-    };
-  }, [onClose]);
+  // Escape and the scroll lock are owned by the overlay stack, so a report or
+  // a lightbox opened on top of this drawer takes the key first.
+  useOverlay(onClose);
 
   return (
     <>

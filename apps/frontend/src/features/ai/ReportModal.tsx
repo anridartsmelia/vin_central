@@ -3,31 +3,16 @@ import { createPortal } from 'react-dom';
 import { api, ApiError } from '../../api/client';
 import type { AiAssessment, AiFeedbackState, AiTranslation, AiVerdict, Lang } from '../../api/types';
 import { useToast } from '../../ui/Toast';
+import { useOverlay } from '../../ui/useOverlay';
+import { useLang } from '../../ui/lang';
 import { Check, Close, Globe, Pencil, Printer } from '../../ui/icons';
 import { AssessmentReport } from './AssessmentReport';
 import { FeedbackProvider } from './Feedback';
 import { VERDICT_TONE, cents, stamp, t, verdictLabel } from './labels';
 import { buildView } from './view';
 
-const LANG_KEY = 'vc.reportLang';
 const TRANSLATION_POLL_MS = 4000;
 const VERDICTS: AiVerdict[] = ['REJECTED', 'ELIGIBLE', 'ELIGIBLE_DOLL_RISK'];
-
-/** Sticky, because a reader who works in Georgian works in Georgian all day. */
-function useLangPref(): [Lang, (l: Lang) => void] {
-  const [lang, setLang] = useState<Lang>(() =>
-    (localStorage.getItem(LANG_KEY) as Lang) === 'ka' ? 'ka' : 'en',
-  );
-  const set = useCallback((l: Lang) => {
-    setLang(l);
-    try {
-      localStorage.setItem(LANG_KEY, l);
-    } catch {
-      /* private window — the preference is a convenience, not state */
-    }
-  }, []);
-  return [lang, set];
-}
 
 /**
  * Full-bleed reading surface for one assessment. It sits above the vehicle
@@ -40,23 +25,20 @@ function useLangPref(): [Lang, (l: Lang) => void] {
  */
 export function ReportModal({ a, onClose }: { a: AiAssessment; onClose: () => void }) {
   const toast = useToast();
-  const [lang, setLang] = useLangPref();
+  // App-wide now: switching here switches the whole interface, because a
+  // reader who works in Georgian works in Georgian everywhere, not only
+  // inside this one modal.
+  const { lang, setLang } = useLang();
   const [reviewing, setReviewing] = useState(false);
   const [translation, setTranslation] = useState<AiTranslation | null>(null);
   const [translating, setTranslating] = useState(false);
   const [feedback, setFeedback] = useState<AiFeedbackState | null>(null);
 
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', esc);
-    // Restore rather than clear: the vehicle drawer behind us locked it first.
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', esc);
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [onClose]);
+  // Escape and the scroll lock come from the overlay stack. Saving and
+  // restoring `body.style.overflow` here was the wrong fix for the drawer
+  // underneath: when both closed on the same keypress this restored `hidden`
+  // with nothing left open, and the page could no longer scroll.
+  useOverlay(onClose);
 
   // Fetched once per report, not per language switch: toggling back and forth
   // should be instant. Polled while it is in flight — the assessment marks
@@ -175,7 +157,9 @@ export function ReportModal({ a, onClose }: { a: AiAssessment; onClose: () => vo
                 ? L('translating')
                 : translation?.status === 'error'
                   ? `${L('translationFailed')} ${translation.error ?? ''}`
-                  : L('noTranslation')}
+                  : view.partiallyTranslated
+                    ? L('partialTranslation')
+                    : L('noTranslation')}
             </span>
             {translation?.status === 'running' ? (
               <span className="spin" />

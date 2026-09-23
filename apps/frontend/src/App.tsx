@@ -9,9 +9,12 @@ import { MyLookups } from './features/lookups/MyLookups';
 import { AdminPage } from './features/admin/AdminPage';
 import { Wrench, Activity, Car, Sun, Moon, Refresh } from './ui/icons';
 import { useTheme } from './ui/useTheme';
+import { useLang } from './ui/lang';
+import { useT } from './ui/strings';
 import { UserMenu } from './ui/UserMenu';
 import { useAuth } from './auth/AuthContext';
 import { LoginPage } from './auth/LoginPage';
+import { LayoutProvider } from './ui/layout';
 
 export default function App() {
   const [refreshKey, setRefreshKey] = useState(0);
@@ -21,6 +24,8 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<'vehicles' | 'myauto' | 'admin'>('vehicles');
   const { theme, toggle } = useTheme();
+  const { lang, setLang } = useLang();
+  const t = useT();
   const { user, loading, logout, can } = useAuth();
 
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
@@ -35,8 +40,11 @@ export default function App() {
   }
   if (!user) return <LoginPage />;
 
+  // Below the auth gate on purpose: fetching the layout needs a token, and
+  // mounting the provider above the login page would fire a guaranteed 401 on
+  // every visit by a signed-out person.
   return (
-    <>
+    <LayoutProvider>
       <header className="nav">
         <div className="nav-inner">
           <button className="logo" onClick={() => setTab('vehicles')} aria-label="Home">
@@ -45,26 +53,34 @@ export default function App() {
           </button>
 
           <nav className="tabs">
-            <button className={`tab ${tab === 'vehicles' ? 'active' : ''}`} onClick={() => setTab('vehicles')}>Vehicles</button>
+            <button className={`tab ${tab === 'vehicles' ? 'active' : ''}`} onClick={() => setTab('vehicles')}>{t('navVehicles')}</button>
             <button className={`tab ${tab === 'myauto' ? 'active' : ''}`} onClick={() => setTab('myauto')}>myauto.ge</button>
             {can('superadmin', 'admin') && (
-              <button className={`tab ${tab === 'admin' ? 'active' : ''}`} onClick={() => setTab('admin')}>Admin</button>
+              <button className={`tab ${tab === 'admin' ? 'active' : ''}`} onClick={() => setTab('admin')}>{t('navAdmin')}</button>
             )}
           </nav>
 
           <div className="grow" />
 
           <div className="iconbar">
-            <button className="iconbtn" onClick={doRefresh} title="Refresh data" aria-label="Refresh data">
+            <button className="iconbtn" onClick={doRefresh} title={t('refresh')} aria-label={t('refresh')}>
               <span className={refreshing ? 'spinning' : ''}><Refresh size={17} /></span>
             </button>
-            <button className="iconbtn" onClick={() => setToolsOpen(true)} title="Tools" aria-label="Tools">
+            <button className="iconbtn" onClick={() => setToolsOpen(true)} title={t('tools')} aria-label={t('tools')}>
               <Wrench size={17} />
             </button>
-            <button className="iconbtn" onClick={() => setActivityOpen(true)} title="Activity" aria-label="Activity">
+            <button className="iconbtn" onClick={() => setActivityOpen(true)} title={t('activity')} aria-label={t('activity')}>
               <Activity size={17} />
             </button>
-            <button className="iconbtn" onClick={toggle} title="Light / dark" aria-label="Toggle light or dark theme">
+            {/* The language switch lives beside the other display controls,
+                not inside one screen: it changes the whole interface. */}
+            <div className="langsw" role="group" aria-label={t('language')}>
+              <button className={lang === 'en' ? 'on' : ''} aria-pressed={lang === 'en'}
+                onClick={() => setLang('en')}>EN</button>
+              <button className={lang === 'ka' ? 'on' : ''} aria-pressed={lang === 'ka'}
+                onClick={() => setLang('ka')}>ქარ</button>
+            </div>
+            <button className="iconbtn" onClick={toggle} title={t('theme')} aria-label={t('theme')}>
               {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
             </button>
           </div>
@@ -89,6 +105,6 @@ export default function App() {
       {selectedVin && <VehicleDrawer vin={selectedVin} onClose={() => setSelectedVin(null)} />}
       {toolsOpen && <ToolsDrawer onClose={() => setToolsOpen(false)} onChanged={refresh} />}
       {activityOpen && <ActivityDrawer onClose={() => setActivityOpen(false)} />}
-    </>
+    </LayoutProvider>
   );
 }

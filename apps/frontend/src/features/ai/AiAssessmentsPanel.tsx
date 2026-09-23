@@ -54,15 +54,24 @@ export function AiAssessmentsPanel({ onSelectVin }: { onSelectVin: (vin: string)
     () => (filter === 'all' ? all : all.filter((r) => r.verdict === filter)),
     [all, filter],
   );
+  const done = all.filter((r) => r.status === 'done').length;
   const spend = all.reduce((s, r) => s + (r.costCents ?? 0), 0);
   const flagged = all.filter((r) => r.verdict && r.verdict !== 'ELIGIBLE').length;
 
   return (
     <>
       <div className="kpis">
-        <div className="kpi"><span className="kpi-val">{all.length}</span><span className="kpi-lbl">assessments</span></div>
+        <div className="kpi">
+          <span className="kpi-val">{all.length}</span>
+          {/* Names the completed count too, because the reviewer KPI below
+              divides by it — two numbers on one screen need to explain each
+              other. */}
+          <span className="kpi-lbl">
+            assessments{done !== all.length ? ` · ${done} completed` : ''}
+          </span>
+        </div>
         <div className="kpi"><span className="kpi-val">{flagged}</span><span className="kpi-lbl">refused or doll risk</span></div>
-        <div className="kpi"><span className="kpi-val">{cents(spend)}</span><span className="kpi-lbl">total spend</span></div>
+        <div className="kpi"><span className="kpi-val">{cents(spend)}</span><span className="kpi-lbl">AI spend, all time</span></div>
         <div className="kpi">
           <span className="kpi-val">{all.length ? cents(Math.round(spend / all.length)) : '—'}</span>
           <span className="kpi-lbl">average per run</span>
@@ -77,8 +86,11 @@ export function AiAssessmentsPanel({ onSelectVin }: { onSelectVin: (vin: string)
           </div>
           <div className="kpis" style={{ marginTop: 12 }}>
             <div className="kpi">
+              {/* Both halves count completed assessments. Showing `reviewed /
+                  done` beside a total that included running and failed rows
+                  put two different denominators on one screen. */}
               <span className="kpi-val">{fb.reviewed} / {fb.assessments}</span>
-              <span className="kpi-lbl">reviewed</span>
+              <span className="kpi-lbl">of completed, reviewed</span>
             </div>
             <div className="kpi">
               <span className="kpi-val">{fb.submitted}</span><span className="kpi-lbl">signed off</span>

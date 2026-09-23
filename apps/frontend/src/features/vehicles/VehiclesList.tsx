@@ -3,33 +3,44 @@ import { api } from '../../api/client';
 import type { VehicleList, VehicleListItem } from '../../api/types';
 import { vehicleName, timeAgo } from '../../lib/format';
 import { Search, Chevron, Car, ListIcon, GridIcon } from '../../ui/icons';
+import { useT, type UiKey } from '../../ui/strings';
 
 type SrcKey = keyof VehicleListItem['sources'];
-const SRC: { key: SrcKey; label: string }[] = [
-  { key: 'copart', label: 'Copart' },
-  { key: 'iaai', label: 'IAAI' },
-  { key: 'apiauctions', label: 'History' },
-  { key: 'nhtsa', label: 'Specs' },
-  { key: 'carfax', label: 'CarFax' },
-  { key: 'autohelperbot', label: 'AHB' },
+// Badges name what we hold about the car, not the system that supplied it:
+// "AHB" told the reader nothing they could act on.
+const SRC: { key: SrcKey; label: UiKey | null; fixed?: string }[] = [
+  { key: 'copart', label: null, fixed: 'Copart' },
+  { key: 'iaai', label: null, fixed: 'IAAI' },
+  { key: 'apiauctions', label: 'srcHistory' },
+  { key: 'nhtsa', label: 'srcSpecs' },
+  { key: 'carfax', label: null, fixed: 'CarFax' },
+  { key: 'autohelperbot', label: 'srcListing' },
 ];
 // Filter chips → backend `source` value.
-const FILTERS: { value: string; label: string }[] = [
-  { value: '', label: 'All' },
-  { value: 'copart', label: 'Copart' },
-  { value: 'iaai', label: 'IAAI' },
-  { value: 'apiauctions', label: 'Has history' },
-  { value: 'nhtsa', label: 'Has specs' },
-  { value: 'carfax', label: 'Has CarFax' },
-  { value: 'autohelperbot', label: 'AutoHelperBot' },
+const FILTERS: { value: string; label: UiKey | null; fixed?: string }[] = [
+  { value: '', label: 'filterAll' },
+  { value: 'copart', label: null, fixed: 'Copart' },
+  { value: 'iaai', label: null, fixed: 'IAAI' },
+  { value: 'apiauctions', label: 'hasHistory' },
+  { value: 'nhtsa', label: 'hasSpecs' },
+  { value: 'carfax', label: 'hasCarfax' },
+  { value: 'autohelperbot', label: 'hasListing' },
 ];
 
-function badges(v: VehicleListItem) {
-  return SRC.map((s) => {
-    const val = v.sources[s.key];
-    const on = typeof val === 'number' ? val > 0 : !!val;
-    return on ? <span key={s.key} className="badge on">{s.label}</span> : null;
-  });
+/** What we hold for this car, named for the reader rather than the system. */
+function Badges({ v }: { v: VehicleListItem }) {
+  const t = useT();
+  return (
+    <>
+      {SRC.map((s) => {
+        const val = v.sources[s.key];
+        const on = typeof val === 'number' ? val > 0 : !!val;
+        return on ? (
+          <span key={s.key} className="badge on">{s.fixed ?? t(s.label!)}</span>
+        ) : null;
+      })}
+    </>
+  );
 }
 
 function Avatar({ v }: { v: VehicleListItem }) {
@@ -46,6 +57,7 @@ export function VehiclesList({
   refreshKey: number;
   onSelect: (vin: string) => void;
 }) {
+  const t = useT();
   const [term, setTerm] = useState('');
   const [search, setSearch] = useState('');
   const [source, setSource] = useState('');
@@ -83,7 +95,7 @@ export function VehiclesList({
   return (
     <>
       <div className="section-title">
-        <h2>Your cars {data ? <span className="muted">· {data.total.toLocaleString()}</span> : null}</h2>
+        <h2>{t('yourCars')} {data ? <span className="muted">· {data.total.toLocaleString()}</span> : null}</h2>
       </div>
 
       <div className="listsearch">
@@ -91,7 +103,7 @@ export function VehiclesList({
         <input
           value={term}
           onChange={(e) => setTerm(e.target.value)}
-          placeholder="Search your cars by VIN, make or model…"
+          placeholder={t('searchCars')}
         />
         {term && <button className="clear" onClick={() => setTerm('')} aria-label="Clear">×</button>}
       </div>
@@ -104,7 +116,7 @@ export function VehiclesList({
               className={`fchip ${source === f.value ? 'active' : ''}`}
               onClick={() => setSource(f.value)}
             >
-              {f.label}
+              {f.fixed ?? t(f.label!)}
             </button>
           ))}
         </div>
@@ -126,11 +138,11 @@ export function VehiclesList({
                 <div className="name">{vehicleName(v)}</div>
                 <div className="vin">{v.vin} · {timeAgo(v.lastUpdated)}</div>
               </div>
-              <div className="badges">{badges(v)}</div>
+              <div className="badges"><Badges v={v} /></div>
               <Chevron size={18} />
             </div>
           ))}
-          {emptyRow(data, loading, search, source)}
+          <EmptyRow data={data} loading={loading} search={search} source={source} onReset={() => { setTerm(''); setSearch(''); setSource(''); setPage(1); }} />
           {pager(data, page, totalPages, setPage)}
         </div>
       )}
@@ -151,7 +163,7 @@ export function VehiclesList({
                     <div className="vin">{v.vin}</div>
                   </div>
                 </div>
-                <div className="badges" style={{ justifyContent: 'flex-start' }}>{badges(v)}</div>
+                <div className="badges" style={{ justifyContent: 'flex-start' }}><Badges v={v} /></div>
                 <div className="foot">
                   <span className="muted" style={{ fontSize: 12 }}>{timeAgo(v.lastUpdated)}</span>
                   <Chevron size={16} />
@@ -160,7 +172,7 @@ export function VehiclesList({
             ))}
           </div>
           {data && data.items.length === 0 && !loading && (
-            <div className="card">{emptyRow(data, loading, search, source)}</div>
+            <div className="card"><EmptyRow data={data} loading={loading} search={search} source={source} onReset={() => { setTerm(''); setSearch(''); setSource(''); setPage(1); }} /></div>
           )}
           {data && data.total > data.pageSize && <div className="card" style={{ marginTop: 12 }}>{pager(data, page, totalPages, setPage)}</div>}
         </>
@@ -169,14 +181,34 @@ export function VehiclesList({
   );
 }
 
-function emptyRow(data: VehicleList | null, loading: boolean, search: string, source: string) {
+/**
+ * Nothing to show, and what to do about it.
+ *
+ * An empty screen is an invitation to act, so each case says what happened and
+ * offers the one move that fixes it. The reset used to call `location.reload()`
+ * — throwing the whole page away to clear a text box, which also lost the
+ * reader's place and their language.
+ */
+function EmptyRow({
+  data, loading, search, source, onReset,
+}: {
+  data: VehicleList | null;
+  loading: boolean;
+  search: string;
+  source: string;
+  onReset: () => void;
+}) {
+  const t = useT();
   if (!data || data.items.length > 0 || loading) return null;
+  const filtered = !!(search || source);
   return (
     <div className="empty">
       <div className="big"><Car size={40} /></div>
-      {search || source
-        ? <>No cars match your filters. <button className="example-link" onClick={() => location.reload()}>Reset</button></>
-        : <>No cars yet. Paste a VIN up top and press <b>Look up this car</b> to get started.</>}
+      <b>{filtered ? t('noMatches') : t('noCarsYet')}</b>
+      <span>{filtered ? t('noMatchesBody') : t('noCarsYetBody')}</span>
+      {filtered && (
+        <button className="btn ghost" onClick={onReset}>{t('filterAll')}</button>
+      )}
     </div>
   );
 }

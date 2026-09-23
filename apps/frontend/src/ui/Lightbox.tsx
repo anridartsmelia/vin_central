@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useOverlay } from './useOverlay';
 import { Close, Chevron, ZoomIn, ZoomOut } from './icons';
 
 /** Full-screen image viewer with zoom + prev/next. */
@@ -17,18 +18,20 @@ export function Lightbox({
   const prev = useCallback(() => { setI((n) => (n - 1 + images.length) % images.length); setZoom(1); }, [images.length]);
   const next = useCallback(() => { setI((n) => (n + 1) % images.length); setZoom(1); }, [images.length]);
 
+  // Escape closes only this layer — the report underneath stays open.
+  useOverlay(onClose);
+
+  // Arrows and zoom are this overlay's own keys and do not stack.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      else if (e.key === 'ArrowLeft') prev();
+      if (e.key === 'ArrowLeft') prev();
       else if (e.key === 'ArrowRight') next();
       else if (e.key === '+' || e.key === '=') setZoom((z) => Math.min(4, z + 0.5));
       else if (e.key === '-') setZoom((z) => Math.max(1, z - 0.5));
     };
     document.addEventListener('keydown', key);
-    document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', key); document.body.style.overflow = ''; };
-  }, [onClose, prev, next]);
+    return () => document.removeEventListener('keydown', key);
+  }, [prev, next]);
 
   const many = images.length > 1;
 
