@@ -1,0 +1,165 @@
+/* Dealers section. Uses only the app's tokens (styles.css :root), so light,
+   dark and Georgian font stacks follow automatically. */
+.dl-subnav { margin-bottom: 14px; }
+.dl-back { margin: 0 0 10px; display: inline-block; }
+.dl-small { font-size: 12.5px; }
+.dl-chips { margin: 4px 0 12px; }
+.dl-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: stretch; }
+.dl-search { flex: 1 1 260px; margin-bottom: 0 !important; }
+.dl-filters select {
+  flex: 0 1 180px; min-width: 0; padding: 9px 10px; border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong); background: var(--card); color: var(--ink); font: inherit; font-size: 13.5px;
+}
+.dl-tablecard { overflow: hidden; margin-bottom: 14px; }
+.dl-tablewrap { overflow-x: auto; }
+.dl-dim { opacity: .55; transition: opacity .15s; }
+.dl-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.dl-table th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .04em; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.dl-table td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.dl-table tbody tr { cursor: pointer; }
+.dl-lots tbody tr { cursor: default; }
+.dl-table tbody tr:hover { background: var(--brand-wash); }
+.dl-table tbody tr:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.dl-r { text-align: right !important; }
+.dl-name { font-weight: 600; color: var(--ink); }
+.dl-score { font-family: var(--font-mono); font-weight: 600; font-size: 15px; }
+.dl-neg { color: var(--bad); }
+.dl-src { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; background: var(--live-wash); color: var(--live); }
+.dl-ai-row { background: var(--brand-wash); }
+
+.dl-status { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--line); color: var(--ink-soft); white-space: nowrap; }
+.dl-status-active { background: var(--good-wash); color: var(--good); }
+.dl-status-slowing { background: var(--warn-wash); color: var(--warn); }
+.dl-status-dormant { background: var(--bad-wash); color: var(--bad); }
+.dl-status-new { background: var(--live-wash); color: var(--live); }
+
+.dl-state { display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; border-radius: var(--r); border: 1px dashed var(--line-strong); color: var(--ink-soft); margin: 8px 0 14px; font-size: 13.5px; }
+.dl-state b { color: var(--ink); }
+.dl-state p { margin: 4px 0 0; font-size: 12.5px; color: var(--ink-faint); }
+.dl-state-error { border-style: solid; border-color: var(--bad); background: var(--bad-wash); }
+.dl-state-preparing { background: var(--live-wash); border-color: var(--live); }
+
+.dl-profile > .card { margin-bottom: 14px; }
+.dl-grid { margin-bottom: 14px; }
+.dl-head-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.dl-title { font-family: var(--font-display); font-size: clamp(24px, 4vw, 32px); margin: 0 0 4px; line-height: 1.1; }
+.dl-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 18px; margin: 14px 0 0; }
+.dl-facts-2 { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.dl-facts dt { font-size: 11.5px; color: var(--ink-faint); margin-bottom: 2px; }
+.dl-facts dd { margin: 0; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.dl-cardhead { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.dl-cardhead .cardtitle { margin: 0; }
+.dl-subtitle { font-size: 13px; font-weight: 600; margin: 14px 0 4px; }
+
+.dl-score-row { display: flex; gap: 18px; align-items: center; }
+.dl-score-big { display: flex; align-items: baseline; gap: 4px; }
+.dl-score-num { font-family: var(--font-display); font-size: 46px; font-weight: 700; line-height: 1; color: var(--brand-ink); }
+.dl-score-label { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+.dl-parts { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; }
+.dl-parts li { display: grid; grid-template-columns: minmax(120px, 1fr) auto auto; gap: 4px 12px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--bg); align-items: baseline; }
+.dl-part-name { font-weight: 600; }
+.dl-part-why { grid-column: 1 / -1; font-size: 12.5px; color: var(--ink-soft); }
+
+.dl-brief p { margin: 0 0 10px; line-height: 1.6; font-size: 14.5px; white-space: pre-line; }
+.dl-brief.ka { font-family: var(--font-ka); }
+
+.dl-recgroups { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; }
+.dl-recs { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 10px; }
+.dl-rec-top { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.dl-unit { font-weight: 600; text-align: left; }
+.dl-rec-score { font-family: var(--font-mono); font-size: 12.5px; margin-left: auto; }
+.dl-reason { margin: 3px 0 0; font-size: 13px; color: var(--ink-soft); line-height: 1.5; }
+.dl-explain { display: block; line-height: 1.5; }
+
+.dl-topunits { margin: 0 0 6px; padding-left: 20px; display: grid; gap: 4px; font-size: 13.5px; }
+.dl-topunits li > * { vertical-align: baseline; }
+.dl-topunits li { display: list-item; }
+.dl-topunits li .mono { float: right; font-size: 12px; }
+.dl-mix { margin-top: 6px; }
+.dl-barrow { grid-template-columns: 110px 1fr 56px; }
+.dl-cols { height: 110px; margin-top: 6px; }
+
+.dl-risks { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 13.5px; }
+.dl-verdict { margin-bottom: 14px; border-left: 4px solid var(--line-strong); }
+.dl-verdict-won { border-left-color: var(--good); }
+.dl-verdict-lost { border-left-color: var(--warn); }
+.dl-segcards { margin-bottom: 14px; }
+.dl-seg-n { font-size: 34px; }
+
+@media (max-width: 720px) {
+  .dl-hide-sm { display: none; }
+  .dl-recgroups { grid-template-columns: 1fr; }
+  .dl-filters select { flex: 1 1 45%; }
+  .dl-table th, .dl-table td { padding: 9px 8px; }
+  .dl-score-num { font-size: 38px; }
+}
+
+/* ---- UX refactor (2026-10-21): status filter tiles, score line, row cards (spec sections 2 and 5).
+   Header and stat tiles are the kit's (PageHeader, StatRow, StatTile); dealer-only classes use the dlr- prefix. ---- */
+.dlr-filters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 0 0 16px; }
+.dlr-filter {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 10px 14px; text-align: left;
+  background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--line-strong); border-radius: var(--r);
+  color: var(--ink); font: inherit; cursor: pointer; transition: border-color .12s, background .12s;
+}
+.dlr-filter-good { border-left-color: var(--good); }
+.dlr-filter-warn { border-left-color: var(--warn); }
+.dlr-filter-bad { border-left-color: var(--bad); }
+.dlr-filter:hover { border-color: var(--line-strong); }
+.dlr-filter:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.dlr-filter.on { background: var(--brand-wash); border-color: var(--brand); }
+.dlr-filter-label { font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+.dlr-filter-value { font-family: var(--font-mono); font-size: 24px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.dlr-filter-sub { font-size: 12px; color: var(--ink-faint); line-height: 1.35; }
+.dlr-stat-text { font-family: var(--font-ui); font-size: 19px; }
+@media (max-width: 1023px) { .dlr-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.dl-scoreline { margin: 0 0 12px; font-size: 13px; color: var(--ink-soft); line-height: 1.5; max-width: 90ch; }
+.dl-lead { color: var(--ink-soft); font-size: 14px; line-height: 1.55; max-width: 80ch; margin: -8px 0 16px; }
+.dl-fullreport { display: inline-block; margin: 4px 0 2px; font-size: 13px; font-weight: 600; color: var(--brand); text-decoration: none; }
+.dl-fullreport:hover { text-decoration: underline; }
+.dl-segcard { border-left: 3px solid var(--line-strong); }
+
+/* Table look at >= 640: UI font, numbers mono and on one line, names never split mid-word. */
+.dl-table.dlr-cards td { font-family: var(--font-ui); }
+.dl-table.dlr-cards td.mono, .dl-table.dlr-cards .mono { font-family: var(--font-mono); }
+.dl-table.dlr-cards .dl-r, .dl-table.dlr-cards td.mono { white-space: nowrap; }
+.dl-table.dlr-cards .dl-name { overflow-wrap: normal; word-break: normal; }
+.dl-table.dlr-cards td:first-child { min-width: 190px; }
+
+/* Rows become cards below 640 px: never a clipped table (spec DataTable cardsBelow 640). */
+@media (max-width: 639px) {
+  .dlr-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .dlr-filter { padding: 8px 12px; }
+  .dlr-filter-value { font-size: 20px; }
+  .dlr-filter-sub { display: none; }
+  .dl-tablecard.card { overflow: visible; background: transparent; border: 0; box-shadow: none; }
+  .dl-table.dlr-cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .dl-table.dlr-cards, .dl-table.dlr-cards tbody { display: block; width: 100%; }
+  .dl-table.dlr-cards tr {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; padding: 12px 14px; margin: 0 0 10px;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--r);
+  }
+  .dl-table.dlr-cards td, .dl-table.dlr-cards td.dl-hide-sm { display: block; padding: 0; border: 0; text-align: left !important; min-width: 0; white-space: normal; }
+  .dl-table.dlr-cards td:first-child { min-width: 0; }
+  .dl-table.dlr-cards td.dl-cardtitle { grid-column: 1 / -1; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  .dl-table.dlr-cards td[data-label]::before {
+    content: attr(data-label); display: block; font-size: 11px; font-weight: 600; color: var(--ink-faint);
+    text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px;
+  }
+  .dl-tablewrap { overflow: visible; }
+}
+
+/* The kit PageHeader is a <header>; the app-wide `header { display: flex }` (styles.css) must not lay it out in a row,
+   and vin-central's link colour must not paint the inactive tabs. (Reported to KIT.) */
+.dl-pagehead { display: block; }
+.dl-tabs a { color: var(--ink-soft); }
+.dl-tabs a.on { color: var(--ink); }
+.dl-score-card .dl-scoreline { margin-bottom: 6px; }
+.dlr-method { overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 12.5px; }
+@media (max-width: 639px) { .dl-table.dlr-eval tr { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 639px) {
+  .dl-table.dlr-cards td.mono, .dl-table.dlr-cards td.dl-r { white-space: normal; }
+  .dl-table.dlr-cards td[data-label]::before { overflow-wrap: anywhere; }
+}
+.dl-seg-n, .dl-score-num { color: var(--ink); }

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.invalid/schemas/job-accepted.schema.json",
+  "title": "202 Accepted body: pending or warming",
+  "description": "What a compute route answers when the result is not ready inside the wait budget. Never a verdict, never 'cannot value'.",
+  "type": "object",
+  "required": ["status", "rid", "poll_after_ms", "retry_after_s"],
+  "additionalProperties": false,
+  "properties": {
+    "status": { "enum": ["pending", "warming"] },
+    "rid": { "$ref": "common.schema.json#/$defs/requestId" },
+    "job_id": { "type": "string", "pattern": "^[js][0-9]{1,18}$", "description": "ops.v_jobs_api.public_id (j<n>), opaque to clients. Present for pending; present for warming when a warm job exists." },
+    "status_url": { "type": "string", "pattern": "^/api/jobs/[js][0-9]{1,18}$" },
+    "kind": { "type": "string", "pattern": "^[a-z][a-z0-9_.]{2,47}$", "description": "ops.job.kind, for example price.estimate." },
+    "queue": { "enum": ["estimate", "batch", "gpu"] },
+    "eta_s": { "type": ["integer", "null"], "minimum": 0, "description": "Best estimate of seconds until the result exists; null when unknown." },
+    "queue_position": { "type": ["integer", "null"], "minimum": 0, "description": "0 means running now." },
+    "poll_after_ms": { "type": "integer", "minimum": 500, "maximum": 30000, "description": "First poll delay. The client then backs off 1.5 s to 5 s." },
+    "retry_after_s": { "type": "integer", "minimum": 1, "maximum": 3600, "description": "Equals the Retry-After header." },
+    "reason_code": { "$ref": "common.schema.json#/$defs/code", "description": "For warming: why (fits_loading, store_loading, pointer_swapping)." },
+    "result_url": { "type": "string", "pattern": "^/api/", "description": "The original request's own URL, path and query. When the job has succeeded, repeating this GET answers 200 from the cache." },
+    "snapshot_set_id": { "type": ["integer", "null"], "description": "The serving set the job was queued against." }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "pending" } }, "required": ["status"] },
+      "then": { "required": ["job_id", "status_url", "kind", "queue", "eta_s", "queue_position", "result_url"] }
+    },
+    {
+      "if": { "properties": { "status": { "const": "warming" } }, "required": ["status"] },
+      "then": { "required": ["reason_code", "result_url"] }
+    }
+  ]
+}

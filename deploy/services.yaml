@@ -1,0 +1,581 @@
+# deploy/services.yaml - the ONE manifest of every platform service.
+#
+# Two renderers read it:
+#   tools/gen-host.py          supervisor program files and launcher scripts for the host (stage today)
+#   tools/gen-helm-values.py   values drafts for the Kubernetes releases
+# Both run on the HOST only (nothing runs on the laptop). Both refuse to start when `--check` finds a problem.
+#
+# THIS FILE HOLDS NO SECRET AND NO SECRET VALUE. Env entries are NAMES. A value is written here only for a
+# non-secret key whose value is fixed by the plan (a port, a bind address, a cookie name). The check fails when a
+# secret key has a value, when a value looks like a credential, and when the key names differ from deploy/CONFIG.md.
+# On the host the secrets come from ~/platform/env/*.env (mode 600), PARSED by the launcher, never sourced, never
+# printed. In Kubernetes they come from Vault (a dotenv body baked into the image at build time).
+#
+# Status: DRAFT. Several commands belong to packages that have not landed yet (status: planned); their
+# names are the plan's and are confirmed by the owning package. Nothing here is sent to anyone (decision D8).
+#
+# Reading guide
+#   environments:   per environment values that static env entries may use as {name}.  {HOME} is the host home.
+#   services.<n>:   role        value of VIN_PLATFORM_ROLE (watchdog and memory guard key on it); null = not a platform role
+#                   heavy       true: the launcher runs tools/stage/can-start.sh first (memory gate)
+#                   status      existing | planned (owner package in `owner`)
+#                   host        how the host runs it (null: not run by the host supervisor); `stage` is the only environment
+#                               rendered today. command is a bash fragment; $PY, $NODE, $PLATFORM are set by the launcher.
+#                   k8s         the Kubernetes shape: release name, workload, replicas, port, resources, probes, pool
+#                   env         every env KEY NAME the service reads: required, secret, envs (host|k8s), static values, blank_on
+#
+# Static value resolution for one key, most specific first: the exact environment (stage), its kind (host | k8s), all.
+# On the host a static value OVERRIDES the same key in the env file (the manifest is authoritative for non-secrets).
+
+schema: 1
+
+environments:
+  stage:
+    kind: host
+    renderable: true
+    cookie_name: vc_session_stage
+    cookie_secure: "false"
+    api_port: "3101"
+    api2_port: "3102"
+    models_port: "8199"
+    models_url: "http://127.0.0.1:8199"
+    nest_url: "http://127.0.0.1:3101"
+    frontend_origin: "http://localhost:3101"
+    data_root: "{HOME}/platform/data"
+    env_prefix: stage
+    live_ports_ok: false
+  rehearsal:
+    kind: host
+    renderable: false
+    reason: "the cutover rehearsal decides its data root and env files; ports and cookie name are fixed by the plan"
+    cookie_name: vc_session_rehearsal
+    cookie_secure: "false"
+    api_port: "3201"
+    models_port: "8299"
+    models_url: "http://127.0.0.1:8299"
+    nest_url: "http://127.0.0.1:3201"
+    frontend_origin: "http://localhost:3201"
+    data_root: null
+    env_prefix: rehearsal
+    live_ports_ok: false
+  host-final:
+    kind: host
+    renderable: false
+    reason: "after cutover; renders only with CUTOVER=1 and the user's approval (decision D10)"
+    cookie_name: vc_session
+    cookie_secure: "false"
+    api_port: "3001"
+    models_port: "8099"
+    models_url: "http://127.0.0.1:8099"
+    nest_url: "http://127.0.0.1:3001"
+    frontend_origin: "http://localhost:3001"
+    data_root: null
+    env_prefix: live
+    live_ports_ok: true
+  k8s-test:
+    kind: k8s
+    renderable: true
+    namespace: cai-test
+    cookie_name: "__Host-vc_session_test"
+    cookie_secure: "true"
+    api_port: "8080"
+    models_port: "8080"
+    models_url: "http://vincentralmodels-cai:8080"
+    nest_url: "http://vincentralbackend-cai:8080"
+    frontend_origin: "https://vin-central-test.caucasusauto.com"
+    data_root: "/data"
+    vault_env: test
+    web_host: "vin-central-test.caucasusauto.com"
+  k8s-prod:
+    kind: k8s
+    renderable: true
+    namespace: "<production namespace, from DevOps>"
+    cookie_name: "__Host-vc_session"
+    cookie_secure: "true"
+    api_port: "8080"
+    models_port: "8080"
+    models_url: "http://vincentralmodels-cai:8080"
+    nest_url: "http://vincentralbackend-cai:8080"
+    frontend_origin: "https://vin-central.caucasusauto.com"
+    data_root: "/data"
+    vault_env: prod
+    web_host: "vin-central.caucasusauto.com"
+
+# Things the platform talks to that are not ours to run (for network policy and the DevOps request).
+external:
+  postgres:
+    stage: "127.0.0.1:5434 (own cluster, database vin_central_stage)"
+    live: "127.0.0.1:5432 (database vin_central, untouched until cutover)"
+    k8s: "managed PostgreSQL 16, four schemas and four roles from deploy/db/bootstrap (DBA-run)"
+  clickhouse:
+    host: "10.25.0.114"
+    port: 8123
+    access: "read-only; batch and gpu pods ONLY (freeze jobs)"
+  scraper_egress:
+    note: "unchanged from the 2026-08-22 request, section 6; AutoHelperBot only from the office VPN"
+    hosts:
+      - copart.com
+      - iaai.com
+      - myauto.ge
+      - api2.myauto.ge
+      - autohelperbot.com
+      - apiauctions.io
+      - vpic.nhtsa.dot.gov
+      - carfax.studio
+      - api.anthropic.com
+      - static.my.ge
+
+services:
+
+  # ------------------------------------------------------------------------------------------------------------
+  web:
+    title: "Web image (nginx, the one browser app)"
+    role: null
+    heavy: false
+    status: existing
+    owner: "DevOps (image); apps/frontend-next after cutover"
+    host: null            # on the host Nest serves the build (SERVE_WEB_DIR); there is no web process
+    k8s:
+      release: vincentralfrontend
+      name: vincentralfrontend-cai
+      project: vin_central_frontend
+      vault_path: vin-central/frontend
+      workload: Deployment
+      replicas: 2
+      port: 8080
+      image_context: apps/frontend
+      ingress: true       # the only public entry: "/" and "/api/" go through this nginx
+      resources: { cpu_request: 100m, cpu_limit: 250m, memory_request: 128Mi, memory_limit: 256Mi, basis: "unchanged from the 2026-08-22 request" }
+      probes:
+        readiness: { path: "/", period_s: 10, initial_delay_s: 5 }
+        liveness: { path: "/", period_s: 20, initial_delay_s: 10 }
+      node_pool: apps
+    env:
+      - { name: API_BASE_URL, required: false, secret: false, static: { all: "/api" }, note: "written into /config.js at container start; contract unchanged" }
+
+  # ------------------------------------------------------------------------------------------------------------
+  api:
+    title: "Nest API (the one door)"
+    role: api
+    heavy: false
+    status: existing
+    owner: "apps/backend (main.ts, auth, gateway, health, scheduler)"
+    host:
+      env_file: "{env_prefix}-api.env"
+      workdir: "$PLATFORM/current-stage/platform/apps/backend"
+      command: 'exec "$NODE" dist/main.js'
+      ports: { stage: 3101, rehearsal: 3201, host-final: 3001 }
+      cpus: "0-7"
+      nice: 0
+      numprocs: 1
+      stop_wait_s: 30
+      start_secs: 15
+    k8s:
+      release: vincentralbackend
+      name: vincentralbackend-cai
+      project: vin_central_backend
+      vault_path: vin-central/backend
+      workload: Deployment
+      replicas: 2
+      port: 8080
+      image_context: apps/backend
+      command: ["node", "dist/main.js"]
+      ingress: existing   # a backend ingress host exists today (CI variable INGRESS_HOST_*); see question Q6
+      resources: { cpu_request: 500m, cpu_limit: "1", memory_request: 512Mi, memory_limit: 1Gi, basis: "inherited from the 2026-08-22 request; revisit after the gateway and health are measured" }
+      probes:
+        readiness: { path: "/api/health/ready", period_s: 10, initial_delay_s: 10 }
+        liveness: { path: "/api/health/live", period_s: 20, initial_delay_s: 20 }
+        note: "health as written makes ready depend on the models service; see apps/backend/src/health/README.md before relying on it"
+      node_pool: apps
+      egress_hosts: [apiauctions.io, vpic.nhtsa.dot.gov, carfax.studio, api.anthropic.com, myauto.ge, api2.myauto.ge, static.my.ge]
+      network_ingress_from: ["web", "models", "estimate", "batch", "gpu", "scrape"]
+    env:
+      - { name: PORT, required: true, secret: false, static: { all: "{api_port}" }, note: "8080 in Kubernetes" }
+      - { name: HOST, required: false, secret: false, envs: [host], static: { host: "127.0.0.1" } }
+      - { name: VIN_PLATFORM_ROLE, required: true, secret: false, envs: [host], static: { host: "api" } }
+      - { name: DATABASE_URL, required: true, secret: true }
+      - { name: JWT_SECRET, required: true, secret: true }
+      - { name: JWT_EXPIRES_IN, required: false, secret: false, static: { all: "12h" } }
+      - { name: COOKIE_NAME, required: true, secret: false, static: { all: "{cookie_name}" } }
+      - { name: COOKIE_SECURE, required: true, secret: false, static: { all: "{cookie_secure}" } }
+      - { name: FRONTEND_ORIGIN, required: true, secret: false, static: { all: "{frontend_origin}" }, note: "list format is owned by apps/backend auth" }
+      - { name: MODELS_URL, required: true, secret: false, static: { all: "{models_url}" } }
+      - { name: ASSERTION_PRIVATE_KEY, required: true, secret: true, note: "base64 of the PKCS8 PEM on one line; only the Nest image holds it" }
+      - { name: ASSERTION_KID, required: true, secret: false }
+      - { name: WORKER_TOKEN, required: false, secret: true }
+      - { name: WORKER_TOKEN_LEGACY, required: false, secret: false, static: { stage: "true" } }
+      - { name: SERVE_WEB_DIR, required: false, secret: false, envs: [host], static: { host: "{HOME}/platform/current-stage/platform/apps/frontend-next/dist" } }
+      - { name: SCHEDULER_ENABLED, required: true, secret: false, static: { stage: "false" }, note: "stage stays false until the leader lock is proved there; the scheduler test sets it true explicitly" }
+      - { name: DB_MIGRATE, required: true, secret: false, static: { stage: "true" } }
+      - { name: DB_SYNC, required: false, secret: false, static: { all: "false" } }
+      - { name: SUPERADMIN_EMAIL, required: false, secret: false }
+      - { name: SUPERADMIN_PASSWORD, required: false, secret: true }
+      - { name: APIAUCTIONS_BASE_URL, required: false, secret: false }
+      - { name: APIAUCTIONS_API_TOKEN, required: true, secret: true, blank_on: [stage, rehearsal] }
+      - { name: NHTSA_BASE_URL, required: false, secret: false }
+      - { name: CARFAX_BASE_URL, required: false, secret: false }
+      - { name: CARFAX_USER, required: true, secret: true, blank_on: [stage, rehearsal] }
+      - { name: CARFAX_PASSWORD, required: true, secret: true, blank_on: [stage, rehearsal] }
+      - { name: CARFAX_STORAGE_DIR, required: false, secret: false }
+      - { name: CARFAX_POLL_INTERVAL_MS, required: false, secret: false }
+      - { name: CARFAX_MAX_POLLS, required: false, secret: false }
+      - { name: RAD_DIR, required: false, secret: false }
+      - { name: MYAUTO_BASE_URL, required: false, secret: false }
+      - { name: MYAUTO_DELAY_MS, required: false, secret: false }
+      - { name: POOL_API_WORKERS, required: false, secret: false }
+      - { name: POOL_SCRAPER_WORKERS, required: false, secret: false }
+      - { name: ANTHROPIC_API_KEY, required: true, secret: true, blank_on: [stage, rehearsal] }
+      - { name: AI_MODEL, required: false, secret: false }
+      - { name: AI_EFFORT, required: false, secret: false }
+      - { name: AI_MAX_IMAGES, required: false, secret: false }
+      - { name: AI_MAX_IMAGE_BYTES, required: false, secret: false }
+      - { name: AI_TRANSLATE_MODEL, required: false, secret: false }
+      - { name: AI_TRANSLATE_EFFORT, required: false, secret: false }
+      - { name: STORAGE_DRIVER, required: false, secret: false }
+      - { name: S3_ENDPOINT, required: false, secret: false }
+      - { name: S3_BUCKET, required: false, secret: false }
+      - { name: S3_ACCESS_KEY_ID, required: false, secret: true }
+      - { name: S3_SECRET_ACCESS_KEY, required: false, secret: true }
+      - { name: S3_PREFIX, required: false, secret: false }
+      - { name: S3_REGION, required: false, secret: false }
+      - { name: S3_FORCE_PATH_STYLE, required: false, secret: false }
+
+  # Second Nest replica, stage only (proves one scheduler across two replicas). Same code, same env file.
+  api-replica2:
+    title: "Nest API, second replica (stage tests only)"
+    extends: api
+    role: api
+    heavy: false
+    status: existing
+    owner: "apps/backend scheduler (test replica)"
+    host:
+      env_file: "{env_prefix}-api.env"
+      workdir: "$PLATFORM/current-stage/platform/apps/backend"
+      command: 'exec "$NODE" dist/main.js'
+      ports: { stage: 3102 }
+      cpus: "0-7"
+      nice: 0
+      numprocs: 1
+      stop_wait_s: 30
+      start_secs: 15
+    k8s: null
+    env_overrides:
+      PORT: { stage: "{api2_port}" }
+      DB_MIGRATE: { stage: "false" }
+
+  # ------------------------------------------------------------------------------------------------------------
+  models:
+    title: "Python API (platform_models plus the demandlab library)"
+    role: api
+    heavy: true
+    status: planned
+    owner: "apps/models (app, vin router, compute path; environment from the startup assert)"
+    host:
+      env_file: "{env_prefix}-models.env"
+      workdir: "$PLATFORM/current-stage/platform/apps/models"
+      python: "$PLATFORM/venv-models/bin/python"
+      pythonpath: ["$PLATFORM/current-stage/platform/apps/models", "$PLATFORM/current-stage/lab/backend"]
+      command: 'exec "$PY" -m uvicorn platform_models.server.app:app --host "$HOST" --port "$PORT" --workers 1'
+      ports: { stage: 8199, rehearsal: 8299, host-final: 8099 }
+      cpus: "0-7"
+      nice: 0
+      numprocs: 1
+      stop_wait_s: 30
+      start_secs: 30
+    k8s:
+      release: vincentralmodels
+      name: vincentralmodels-cai
+      project: vin_central_models
+      vault_path: vin-central/models
+      workload: Deployment
+      replicas: 1
+      port: 8080
+      image_context: apps/models
+      command: ["python", "-m", "uvicorn", "platform_models.server.app:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]
+      ingress: false
+      service_type: ClusterIP
+      resources: { cpu_request: "2", cpu_limit: "4", memory_request: 5Gi, memory_limit: 10Gi, basis: "plan section 7: 4 to 5 GB request and 10 GB limit before the library is tuned; the unmodified library uses about 8 GB (record the actual)" }
+      probes:
+        startup: { path: "/livez", period_s: 5, failure_threshold: 60, note: "the store is built at startup; tune once the time is recorded" }
+        readiness: { path: "/readyz", period_s: 10 }
+        liveness: { path: "/livez", period_s: 20, failure_threshold: 3 }
+      node_pool: apps
+      volumes: [data-root]
+      network_ingress_from: ["api"]   # Nest only. Plan section 3: workers never call the Python API (section 7 of the plan says "api and worker pods"; the stricter reading is drawn here)
+    env:
+      - { name: PORT, required: true, secret: false, static: { all: "{models_port}" } }
+      - { name: HOST, required: true, secret: false, static: { host: "127.0.0.1", k8s: "0.0.0.0" }, note: "kubelet probes arrive on the pod IP, so the pod binds all interfaces; the ClusterIP service has no ingress" }
+      - { name: VIN_PLATFORM_ROLE, required: true, secret: false, envs: [host], static: { host: "api" } }
+      - { name: DATABASE_URL_MODELS, required: true, secret: true }
+      - { name: PYTHON_TRUSTED_KEYS, required: true, secret: false, note: "public key set, one or two kid:base64(SPKI) pairs; never edited by hand" }
+      - { name: SERVICE_TOKEN, required: true, secret: true }
+      - { name: NEST_URL, required: true, secret: false, static: { all: "{nest_url}" } }
+      - { name: DATA_ROOT, required: true, secret: false, static: { all: "{data_root}" } }
+      - { name: FIT_VERSION, required: true, secret: false, static: { all: "1" }, note: "first value; bumped by hand with an intended numeric change (the compute path and the library own its meaning)" }
+      - { name: VINPRICE_WARM, required: true, secret: false, static: { all: "0" } }
+      - { name: VIN_ORACLE_URL, required: false, secret: false, static: { host: "http://127.0.0.1:1" }, note: "a CLOSED local port on stage, so a leak to the live Oracle on 8110 fails loudly" }
+      - { name: VIN_CENTRAL_HOME, required: true, secret: false, envs: [host], static: { host: "{HOME}/platform/run/no-vin-central" }, note: "a directory WITHOUT apps/backend/.env: the lab library otherwise falls back to the LIVE vin-central .env and Postgres (review finding); the startup assert refuses a process that would" }
+      - { name: VINCENTRAL_ENV, required: true, secret: false, envs: [host], static: { host: "{HOME}/platform/run/no-vin-central/absent.env" }, note: "same reason: the dealers exporter's default env file is the live backend .env" }
+      - { name: BID_MAX_AGE_HOURS, required: false, secret: false, static: { all: "6" } }
+      - { name: FRESHNESS_FRESH_DAYS, required: false, secret: false, static: { all: "2" } }
+      - { name: FRESHNESS_AGING_DAYS, required: false, secret: false, static: { all: "7" } }
+
+  # ------------------------------------------------------------------------------------------------------------
+  estimate:
+    title: "Estimate worker (claims queue 'estimate')"
+    role: estimate
+    heavy: true
+    status: planned
+    owner: "apps/models (platform_models/worker/runner.py)"
+    queue: estimate
+    host:
+      env_file: "{env_prefix}-models.env"
+      workdir: "$PLATFORM/current-stage/platform/apps/models"
+      python: "$PLATFORM/venv-models/bin/python"
+      pythonpath: ["$PLATFORM/current-stage/platform/apps/models", "$PLATFORM/current-stage/lab/backend"]
+      command: 'exec "$PY" -m platform_models.worker.runner --queue estimate'
+      cpus: "0-7"
+      nice: 0
+      numprocs: 2
+      stop_wait_s: 120
+      start_secs: 30
+    k8s:
+      release: vincentralmodels-estimate
+      name: vincentralmodels-estimate-cai
+      project: vin_central_models
+      vault_path: vin-central/models
+      workload: Deployment
+      replicas: 2
+      port: null
+      image_context: apps/models
+      command: ["python", "-m", "platform_models.worker.runner", "--queue", "estimate"]
+      ingress: false
+      resources: { cpu_request: "1", cpu_limit: "2", memory_request: 3Gi, memory_limit: 6Gi, basis: "PROPOSAL: plan says 1.3 to 2 GB each plus library and datasets; replace with the recorded RSS" }
+      probes: { liveness: null, note: "heartbeat rows in ops.worker_heartbeat; an exec probe is still to be defined" }
+      node_pool: apps
+      volumes: [data-root]
+      termination_grace_s: 120
+      network_ingress_from: []
+    env:
+      - { name: DATABASE_URL_MODELS, required: true, secret: true }
+      - { name: DATA_ROOT, required: true, secret: false, static: { all: "{data_root}" } }
+      - { name: FIT_VERSION, required: true, secret: false, static: { all: "1" } }
+      - { name: SERVICE_TOKEN, required: true, secret: true }
+      - { name: VIN_PLATFORM_ROLE, required: true, secret: false, envs: [host], static: { host: "estimate" } }
+      - { name: VIN_CENTRAL_HOME, required: true, secret: false, envs: [host], static: { host: "{HOME}/platform/run/no-vin-central" } }
+      - { name: VINCENTRAL_ENV, required: true, secret: false, envs: [host], static: { host: "{HOME}/platform/run/no-vin-central/absent.env" } }
+
+  # ------------------------------------------------------------------------------------------------------------
+  batch:
+    title: "Batch worker (freezes, derive chain, backtests, dealers-nightly)"
+    role: batch
+    heavy: true
+    status: planned
+    owner: "apps/models (runner); freeze and nightly jobs later"
+    queue: batch
+    host:
+      env_file: "{env_prefix}-batch.env"
+      workdir: "$PLATFORM/current-stage/platform/apps/models"
+      python: "$PLATFORM/venv-models/bin/python"
+      pythonpath: ["$PLATFORM/current-stage/platform/apps/models", "$PLATFORM/current-stage/lab/backend"]
+      command: 'exec "$PY" -m platform_models.worker.runner --queue batch'
+      cpus: "8-39"
+      nice: 10
+      numprocs: 1
+      stop_wait_s: 300
+      start_secs: 30
+    k8s:
+      release: vincentralmodels-batch
+      name: vincentralmodels-batch-cai
+      project: vin_central_models
+      vault_path: vin-central/models
+      workload: Deployment
+      replicas: 1
+      port: null
+      image_context: apps/models
+      command: ["python", "-m", "platform_models.worker.runner", "--queue", "batch"]
+      ingress: false
+      resources: { cpu_request: "2", cpu_limit: "8", memory_request: 4Gi, memory_limit: 8Gi, basis: "PROPOSAL: plan says 4 to 8 GB; the full vinprice backtest peak is not measured yet" }
+      probes: { liveness: null, note: "as the estimate worker" }
+      node_pool: apps
+      volumes: [data-root, dealers-data]
+      termination_grace_s: 300
+      egress_extra: [clickhouse]
+      network_ingress_from: []
+    env:
+      - { name: DATABASE_URL_BATCH, required: true, secret: true }
+      - { name: DATA_ROOT, required: true, secret: false, static: { all: "{data_root}" } }
+      - { name: FIT_VERSION, required: true, secret: false, static: { all: "1" } }
+      - { name: SERVICE_TOKEN, required: true, secret: true }
+      - { name: VIN_PLATFORM_ROLE, required: true, secret: false, envs: [host], static: { host: "batch" } }
+      - { name: VIN_CENTRAL_HOME, required: true, secret: false, envs: [host], static: { host: "{HOME}/platform/run/no-vin-central" } }
+      - { name: VINCENTRAL_ENV, required: true, secret: false, envs: [host], static: { host: "{HOME}/platform/run/no-vin-central/absent.env" } }
+      - { name: "MARKET_DB_*", required: false, secret: true, family: true, note: "read-only ClickHouse credential, freeze jobs only; exact names fixed with the freeze jobs; not created on stage before D17" }
+
+  # ------------------------------------------------------------------------------------------------------------
+  gpu:
+    title: "GPU worker (unit sweep, nn and foundation fits, recsys replay)"
+    role: gpu
+    heavy: true
+    status: planned
+    owner: "apps/models (runner); the GPU jobs later"
+    queue: gpu
+    host:
+      env_file: "{env_prefix}-gpu.env"
+      workdir: "$PLATFORM/current-stage/platform/apps/models"
+      python: "$PLATFORM/venv-models/bin/python"
+      pythonpath: ["$PLATFORM/current-stage/platform/apps/models", "$PLATFORM/current-stage/lab/backend"]
+      command: 'exec "$PY" -m platform_models.worker.runner --queue gpu'
+      cpus: "8-39"
+      nice: 10
+      numprocs: 1
+      stop_wait_s: 300
+      start_secs: 30
+    k8s:
+      release: vincentralmodels-gpu
+      name: vincentralmodels-gpu-cai
+      project: vin_central_models
+      vault_path: vin-central/models
+      workload: Deployment
+      replicas: 1
+      port: null
+      image_context: apps/models
+      command: ["python", "-m", "platform_models.worker.runner", "--queue", "gpu"]
+      ingress: false
+      gpu: 1
+      resources: { cpu_request: "2", cpu_limit: "8", memory_request: 6Gi, memory_limit: 12Gi, gpu: 1, basis: "PROPOSAL: one job at a time, 19 GB of GPU memory (RTX 4000 Ada on the host)" }
+      probes: { liveness: null, note: "as the estimate worker" }
+      node_pool: gpu
+      volumes: [data-root, dealers-data]
+      termination_grace_s: 300
+      egress_extra: [clickhouse]
+      network_ingress_from: []
+    env:
+      - { name: DATABASE_URL_BATCH, required: true, secret: true }
+      - { name: DATA_ROOT, required: true, secret: false, static: { all: "{data_root}" } }
+      - { name: FIT_VERSION, required: true, secret: false, static: { all: "1" } }
+      - { name: SERVICE_TOKEN, required: true, secret: true }
+      - { name: VIN_PLATFORM_ROLE, required: true, secret: false, envs: [host], static: { host: "gpu" } }
+      - { name: VIN_CENTRAL_HOME, required: true, secret: false, envs: [host], static: { host: "{HOME}/platform/run/no-vin-central" } }
+      - { name: VINCENTRAL_ENV, required: true, secret: false, envs: [host], static: { host: "{HOME}/platform/run/no-vin-central/absent.env" } }
+      - { name: "MARKET_DB_*", required: false, secret: true, family: true, note: "as the batch worker" }
+
+  # ------------------------------------------------------------------------------------------------------------
+  tailer:
+    title: "Progress tailer (progress.jsonl into models.run_event)"
+    role: tailer
+    heavy: false
+    status: planned
+    owner: "apps/models (platform_models/worker/tailer.py)"
+    host:
+      env_file: "{env_prefix}-models.env"
+      workdir: "$PLATFORM/current-stage/platform/apps/models"
+      python: "$PLATFORM/venv-models/bin/python"
+      pythonpath: ["$PLATFORM/current-stage/platform/apps/models", "$PLATFORM/current-stage/lab/backend"]
+      command: 'exec "$PY" -m platform_models.worker.tailer'
+      cpus: "0-7"
+      nice: 0
+      numprocs: 1
+      stop_wait_s: 10
+      start_secs: 10
+    k8s:
+      release: vincentralmodels-tailer
+      name: vincentralmodels-tailer-cai
+      project: vin_central_models
+      vault_path: vin-central/models
+      workload: Deployment
+      replicas: 1
+      port: null
+      image_context: apps/models
+      command: ["python", "-m", "platform_models.worker.tailer"]
+      ingress: false
+      resources: { cpu_request: 50m, cpu_limit: 200m, memory_request: 128Mi, memory_limit: 256Mi, basis: "PROPOSAL: tiny process; retire when jobs write events directly" }
+      probes: { liveness: null }
+      node_pool: apps
+      volumes: [data-root]
+      network_ingress_from: []
+    env:
+      - { name: DATABASE_URL_MODELS, required: true, secret: true }
+      - { name: DATA_ROOT, required: true, secret: false, static: { all: "{data_root}" } }
+      - { name: VIN_PLATFORM_ROLE, required: true, secret: false, envs: [host], static: { host: "tailer" } }
+      - { name: VIN_CENTRAL_HOME, required: true, secret: false, envs: [host], static: { host: "{HOME}/platform/run/no-vin-central" } }
+      - { name: VINCENTRAL_ENV, required: true, secret: false, envs: [host], static: { host: "{HOME}/platform/run/no-vin-central/absent.env" } }
+
+  # ------------------------------------------------------------------------------------------------------------
+  scrape:
+    title: "Scraper worker (vinworker: Copart, IAAI, myauto, AutoHelperBot)"
+    role: null            # not a platform role: the watchdog treats it like any scraper
+    heavy: false
+    status: existing
+    owner: "apps/scrapers (capabilities); automation repo (DevOps owns the image files)"
+    queue: scrape
+    host:
+      enabled: { stage: false }
+      reason_disabled: "stage has no scraper credentials; the fake-claim test uses dry-run mode, not this program"
+      env_file: "{env_prefix}-scrape.env"
+      workdir: "$PLATFORM/current-stage/platform/apps/scrapers"
+      command: 'exec vinworker start'
+      cpus: "0-7"
+      nice: 0
+      numprocs: 1
+      stop_wait_s: 150
+      start_secs: 15
+    k8s:
+      release: vincentralautomation
+      name: vincentralautomation-cai
+      project: vin_central_automation
+      vault_path: vin-central/automation
+      workload: Deployment
+      replicas: 1
+      port: null
+      image_context: apps/scrapers
+      command: ["vinworker", "start"]
+      ingress: false
+      resources: { cpu_request: "1", cpu_limit: "1500m", memory_request: 1536Mi, memory_limit: 2Gi, basis: "inherited from the 2026-08-22 request (one Chromium per pod)" }
+      probes: { liveness: { exec: ["vinworker", "healthcheck", "--max-age", "300"], period_s: 30 } }
+      node_pool: workers
+      termination_grace_s: 150
+      egress_hosts_from: scraper_egress
+      note: "release name is our guess from the other three; the existing one is confirmed with DevOps (Q6). AutoHelperBot runs only on the office-VPN machine, never in the cluster."
+      network_ingress_from: []
+    env:
+      - { name: BACKEND_URL, required: true, secret: false, static: { all: "{nest_url}" } }
+      - { name: SERVICE_TOKEN, required: true, secret: true }
+      - { name: COPART_EMAIL, required: false, secret: true }
+      - { name: COPART_PASSWORD, required: false, secret: true }
+      - { name: COPART_SEARCH_QUERY, required: false, secret: false }
+      - { name: IAAI_EMAIL, required: false, secret: true }
+      - { name: IAAI_PASSWORD, required: false, secret: true }
+      - { name: HEADLESS, required: false, secret: false, static: { all: "true" } }
+      - { name: WORKERS, required: false, secret: false, static: { all: "1" } }
+      - { name: POLL_SECONDS, required: false, secret: false, static: { all: "10" } }
+      - { name: SCHEDULES, required: false, secret: false }
+      - { name: WORKER_ID, required: false, secret: false }
+      - { name: AUTOHELPERBOT_EMAIL, required: false, secret: true }
+      - { name: AUTOHELPERBOT_PASSWORD, required: false, secret: true }
+
+  # ------------------------------------------------------------------------------------------------------------
+  # The smoke program: what the services verification (tools/ci/P1.6.sh) starts under a private supervisor to prove that gen-host.py output is
+  # valid and that every launcher sets the role marker. Never rendered for the real program set (needs --smoke), never in
+  # Kubernetes. It carries an allow-listed role so the watchdog ignores it; it reads no env file and binds no port.
+# (A service flagged `fixture: true` is the same idea for a test: tools/ci/P1.6.sh appends one to a COPY of this file to
+# test the launcher's env parsing and fail-fast on a fake platform root. No real manifest holds a fixture.)
+  noop:
+    title: "No-op smoke program"
+    smoke: true
+    role: tailer
+    heavy: false
+    status: existing
+    owner: "tools (gen-host.py smoke check)"
+    host:
+      env_file: null
+      workdir: "$PLATFORM"
+      command: 'exec sleep 3600'
+      cpus: "0-7"
+      nice: 10
+      numprocs: 1
+      stop_wait_s: 5
+      start_secs: 1
+    k8s: null
+    env:
+      - { name: VIN_PLATFORM_ROLE, required: true, secret: false, envs: [host], static: { host: "tailer" } }

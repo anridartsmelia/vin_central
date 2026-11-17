@@ -1,0 +1,15 @@
+{
+  "status": "warming",
+  "rid": "7b1f6c2e-4d0a-4c55-9a38-0f3d2b8e1a64",
+  "job_id": "j48190",
+  "status_url": "/api/jobs/j48190",
+  "kind": "stage.warm",
+  "queue": "batch",
+  "eta_s": 540,
+  "queue_position": 0,
+  "poll_after_ms": 5000,
+  "retry_after_s": 30,
+  "reason_code": "fits_loading",
+  "result_url": "/api/m/lab/vinprice?vin=4T1BF1FK2EU336816&as_of=2026-10-20",
+  "snapshot_set_id": 1
+}

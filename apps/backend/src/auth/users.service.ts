@@ -11,6 +11,29 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { ROLES, Role, User } from '../entities/user.entity';
+import { JwtStrategy } from './jwt.strategy';
+import { apiError } from '../common/api-error';
+
+/**
+ * Who is acting: a signed-in role, or 'system' for the one place that acts without a person (seeding the first superadmin at boot).
+ * Required, never optional: an accidental `undefined` would silently disable the superadmin rule below.
+ */
+export type Actor = Role | 'system';
+
+/**
+ * Only a superadmin may make a superadmin, change one, or take one over. Without this an admin could create a superadmin, promote
+ * themselves through a colleague, or reset a superadmin's password and sign in as them, which would make every superadmin-only
+ * rule (delete, ops promote/rollback/jobs) a rule for admins too.
+ */
+function assertSuperadminRule(actor: Actor, targetRole: Role | null, requestedRole: Role | undefined): void {
+  if (actor === 'superadmin' || actor === 'system') return;
+  if (requestedRole === 'superadmin') {
+    throw apiError(403, 'forbidden_role', 'Only a superadmin can make a superadmin.');
+  }
+  if (targetRole === 'superadmin') {
+    throw apiError(403, 'forbidden_role', 'Only a superadmin can change a superadmin.');
+  }
+}
 
 @Injectable()
 export class UsersService implements OnModuleInit {
@@ -19,6 +42,7 @@ export class UsersService implements OnModuleInit {
   constructor(
     @InjectRepository(User) private users: Repository<User>,
     private readonly config: ConfigService,
+    private readonly sessions: JwtStrategy,
   ) {}
 
   /** Seed the first superadmin from env when the table is empty. */
@@ -33,7 +57,7 @@ export class UsersService implements OnModuleInit {
       );
       return;
     }
-    await this.create({ email, password, name: 'Super Admin', role: 'superadmin' });
+    await this.create({ email, password, name: 'Super Admin', role: 'superadmin' }, 'system');
     this.logger.log(`Seeded initial superadmin: ${email}`);
   }
 
@@ -56,7 +80,8 @@ export class UsersService implements OnModuleInit {
     return this.users.find({ order: { createdAt: 'ASC' } });
   }
 
-  async create(input: { email: string; password: string; name?: string; role?: Role }) {
+  async create(input: { email: string; password: string; name?: string; role?: Role }, actor: Actor) {
+    assertSuperadminRule(actor, null, input.role);
     const email = input.email.trim().toLowerCase();
     if (!email.includes('@')) throw new BadRequestException('A valid email is required.');
     if (!input.password || input.password.length < 8) {
@@ -85,10 +110,18 @@ export class UsersService implements OnModuleInit {
     id: number,
     input: { name?: string; role?: Role; isActive?: boolean; password?: string },
     actingUserId: number,
+    actor: Actor,
   ) {
     const user = await this.users.findOne({ where: { id } });
     if (!user) throw new NotFoundException('User not found.');
+    assertSuperadminRule(actor, user.role, input.role);
     const isSelf = user.id === actingUserId;
+    // An admin may not demote, disable or reset the password of ANOTHER admin (two admins could otherwise
+    // strip each other's rights without a superadmin). Renaming stays allowed; a superadmin keeps every power.
+    if (actor === 'admin' && user.role === 'admin' && !isSelf
+        && (input.role !== undefined || input.isActive !== undefined || input.password !== undefined)) {
+      throw apiError(403, 'forbidden_role', "Only a superadmin can change another admin's role, status or password.");
+    }
 
     if (input.name !== undefined) user.name = input.name?.trim() || null;
 
@@ -124,7 +157,10 @@ export class UsersService implements OnModuleInit {
       }
       user.passwordHash = await bcrypt.hash(input.password, 10);
     }
-    return this.safe(await this.users.save(user));
+    const saved = await this.users.save(user);
+    // A role change or a disable applies on this replica's very next request; other replicas re-read within 10 s.
+    this.sessions.invalidate(id);
+    return this.safe(saved);
   }
 
   /**
@@ -155,6 +191,7 @@ export class UsersService implements OnModuleInit {
       throw new BadRequestException('Cannot delete the last active superadmin.');
     }
     await this.users.remove(user);
+    this.sessions.invalidate(id);
     return { deleted: true, id };
   }
 

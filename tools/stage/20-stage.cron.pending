@@ -1,0 +1,11 @@
+# tools/stage/20-stage.cron.pending - NOT INSTALLED. A host reboot leaves the stage scaffold (stage Postgres, supervisord,
+# memory guard) down because nothing restarts it. To install (a user crontab edit, so it needs the user's go-ahead; tools/cron-install.sh
+# is the only tool that edits the crontab and takes every file named *.cron in ~/platform/cron.d):
+#   cp ~/platform/cron.d.pending/20-stage.cron.pending ~/platform/cron.d/20-stage.cron && bash ~/platform/tools/cron-install.sh --install
+# Remove: rm ~/platform/cron.d/20-stage.cron && bash ~/platform/tools/cron-install.sh --install   (or --uninstall for everything)
+# ensure.sh is silent when everything is up, does nothing while ~/platform/run/stage.down exists (down.sh writes it) and never starts an
+# application. It holds a lock, so a slow run never overlaps itself. Note: `cron-install.sh --selftest` re-installs the managed block
+# from cron.d, so keep this file OUT of cron.d until the user has agreed.
+#
+# minute hour dom month dow  command
+* * * * *   nice -n 10 $HOME/platform/tools/stage/ensure.sh >> $HOME/platform/logs/stage-ensure.log 2>&1

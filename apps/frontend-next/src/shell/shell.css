@@ -1,0 +1,363 @@
+/*
+ * The shell (WP2): header, settings, the two navs, the page area. Tokens from
+ * shared/tokens.css; every class starts with dl- so nothing collides with the old screens.
+ * The old global `header` and `h1` rules in styles.css are overridden here by class.
+ *
+ * Breakpoints (spec 7): 375 base; 1024 the nav moves from the bottom bar into the header.
+ * Labels wrap (Georgian is wider, spec 9.2); nothing here has a fixed text width; no uppercase.
+ */
+
+.dl-shell { min-height: 100dvh; background: var(--bg); color: var(--ink); }
+
+/* ---- skip link: visible only when focused ---- */
+.dl-skip {
+  position: absolute; left: var(--sp4); top: var(--sp2); z-index: 60;
+  transform: translateY(-200%); min-height: 44px; padding: 0 var(--sp4);
+  border: 1px solid var(--s1); border-radius: var(--r-ctl); background: var(--panel); color: var(--ink);
+  font: 600 var(--fs-2)/1.2 var(--font); cursor: pointer;
+}
+.dl-skip:focus, .dl-skip:focus-visible { transform: none; outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---- header ---- */
+.dl-shell-head.dl-shell-head {   /* doubled: beats styles.css `header` (flex, baseline) */
+  display: block; margin: 0; padding: var(--sp2) var(--sp4) var(--sp1);
+  border-bottom: 1px solid var(--line); background: var(--bg);
+}
+.dl-shell-bar {
+  display: flex; align-items: center; gap: var(--sp1) var(--sp2); flex-wrap: wrap;
+  max-width: var(--w-wide); margin: 0 auto;
+}
+.dl-shell-name {
+  font-weight: 650; font-size: var(--fs-body); color: var(--ink); text-decoration: none;
+  min-height: 44px; display: inline-flex; align-items: center; margin-right: auto; white-space: nowrap;
+}
+.dl-shell-name:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.dl-shell-tools { display: flex; align-items: center; gap: 2px; }
+.dl-shell-tools .dl-iconbtn:disabled { opacity: .5; cursor: default; }
+.dl-shell-data {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--sp1);
+  max-width: var(--w-wide); margin: 0 auto; color: var(--ink2); font-size: var(--fs-2);
+}
+.dl-shell-data .dl-infotip { margin: -10px 0; }
+
+/* language toggle in the header: 44px targets, the old look kept */
+.dl-langtoggle.langtoggle { margin-left: 0; gap: 0; }
+.dl-langtoggle.langtoggle button {
+  min-height: 36px; padding: 0 var(--sp2); font-size: var(--fs-2); color: var(--ink2);
+  position: relative;
+}
+/* 44px hit area without a 44px-tall pill */
+.dl-langtoggle.langtoggle button::after { content: ''; position: absolute; inset: -4px 0; }
+.dl-langtoggle.langtoggle button.on { color: var(--info-ink); border-color: var(--s1); }
+.dl-langtoggle.langtoggle button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; z-index: 1; }
+
+/* ---- top nav (>= 1024px): a segmented control in the header ---- */
+.dl-topnav { order: 0; }
+.dl-topnav ul {
+  display: flex; gap: 2px; list-style: none; margin: 0; padding: 2px;
+  border-radius: var(--r-ctl); background: var(--line);
+}
+.dl-topnav a {
+  display: inline-flex; align-items: center; gap: var(--sp2); min-height: 40px; padding: 0 var(--sp4);
+  border-radius: 6px; color: var(--ink2); text-decoration: none; font-size: var(--fs-2);
+}
+.dl-topnav a:hover { color: var(--ink); }
+.dl-topnav a.on { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px #0000001a; }
+.dl-topnav a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (min-width: 1024px) {
+  .dl-shell-bar { flex-wrap: nowrap; gap: var(--sp4); }
+  .dl-shell-name { margin-right: 0; }
+  .dl-shell-tools { margin-left: auto; }
+}
+
+/* ---- bottom nav (< 1024px): fixed, icon + word, 56px + safe area ---- */
+.dl-bottomnav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  background: var(--panel); border-top: 1px solid var(--line-strong);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.dl-bottomnav ul { display: grid; grid-template-columns: repeat(4, 1fr); list-style: none; margin: 0; padding: 0; }
+.dl-bottomnav a {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: var(--nav-h); padding: var(--sp1) 2px; position: relative;
+  color: var(--ink2); text-decoration: none; font-size: 13px; line-height: 1.2; text-align: center;
+  overflow-wrap: anywhere;
+}
+/* active: a bar, weight and colour together, never colour alone */
+.dl-bottomnav a.on { color: var(--ink); font-weight: 600; }
+.dl-bottomnav a.on::before {
+  content: ''; position: absolute; top: 0; left: 22%; right: 22%; height: 3px;
+  border-radius: 0 0 3px 3px; background: var(--s1);
+}
+.dl-bottomnav a:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; border-radius: var(--r-ctl); }
+
+/* ---- the page area ---- */
+.dl-shell-body { display: block; }
+/* room for the fixed bottom bar, for pages that do not use .dl-page (whose own bottom padding covers it) */
+.dl-shell-body--nav { padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px)); }
+.dl-shell-body main:focus { outline: none; }
+.dl-shell-body h1[tabindex='-1']:focus { outline: none; }
+.dl-shell-body .dl-page > .dl-btn { margin-top: var(--sp3); text-decoration: none; }
+.dl-shell-body .dl-fail .dl-btn { text-decoration: none; }
+
+/* ---- settings ---- */
+.dl-settings { position: relative; }
+.dl-settings-panel {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 50;
+  width: min(340px, calc(100vw - 32px)); padding: var(--sp4);
+  background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-card);
+  box-shadow: var(--sheet-shadow);
+}
+.dl-settings-item + .dl-settings-item { margin-top: var(--sp4); padding-top: var(--sp4); border-top: 1px solid var(--line); }
+.dl-settings-label { margin: 0 0 var(--sp2); font-weight: 600; font-size: var(--fs-2); color: var(--ink); }
+.dl-settings-hint { margin: var(--sp2) 0 0; font-size: var(--fs-meta); color: var(--ink2); line-height: var(--lh); }
+
+/* Explain mode switch (a button role=switch: no bare <input> outside a Field) */
+.dl-switch {
+  display: flex; align-items: center; gap: var(--sp3); min-height: 44px; padding: 0; width: 100%;
+  background: none; border: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.dl-switch .dl-settings-label { margin: 0; }
+.dl-switch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-ctl); }
+.dl-switch-track {
+  flex: 0 0 auto; position: relative; width: 44px; height: 26px; border-radius: 13px;
+  background: var(--line-strong); transition: background var(--motion-tip);
+}
+.dl-switch-knob {
+  position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px #00000040; transition: transform var(--motion-tip);
+}
+.dl-switch[aria-checked='true'] .dl-switch-track { background: var(--s1); }
+.dl-switch[aria-checked='true'] .dl-switch-knob { transform: translateX(18px); }
+/* on / off is also the position of the knob, not colour alone */
+@media (prefers-reduced-motion: reduce) {
+  .dl-switch-track, .dl-switch-knob { transition: none; }
+}
+
+/* ---- Dealers / Admin, next to the destinations from 1024px ---- */
+.dl-morenav ul { display: flex; gap: var(--sp1); list-style: none; margin: 0; padding: 0; }
+.dl-morenav a {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--sp3);
+  border-radius: 6px; color: var(--ink2); text-decoration: none; font-size: var(--fs-2);
+}
+.dl-morenav a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.dl-morenav a.on { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 6px; }
+.dl-morenav a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---- the account menu: the settings panel's cousin ---- */
+.dl-usermenu-name { overflow-wrap: anywhere; }
+.dl-usermenu-email { overflow-wrap: anywhere; margin-top: 0; }
+.dl-usermenu-links { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp1); }
+.dl-usermenu-links a {
+  display: flex; align-items: center; min-height: 44px; color: var(--ink); text-decoration: none; font-weight: 600;
+}
+.dl-usermenu-links a:hover { text-decoration: underline; }
+.dl-usermenu-links a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-ctl); }
+
+/* ---- the sign-in page ---- */
+.dl-login-shell { display: flex; flex-direction: column; }
+.dl-login { width: 100%; padding-bottom: var(--sp7); }
+.dl-login form { display: grid; gap: var(--sp4); }
+.dl-login-note {
+  display: flex; align-items: flex-start; gap: var(--sp2); padding: var(--sp3) var(--sp4); margin: 0 0 var(--sp4);
+  border: 1px solid var(--line-strong); border-left: 4px solid var(--info); border-radius: var(--r-ctl); background: var(--panel);
+}
+.dl-login-note > .dl-icon { color: var(--info-ink); margin-top: 2px; }
+.dl-login-submit { width: 100%; }
+@media (min-width: 560px) { .dl-login-submit { width: auto; justify-self: start; } }
+
+/* ---- narrow screens: tools sit at the right edge even when they wrap under the name, and the two
+   popovers (settings, account) hang from the header bar, not from their own button, so neither can run off
+   the left edge of a 375 px phone (the account button is no longer the rightmost one). ---- */
+.dl-shell-tools { margin-left: auto; }
+@media (max-width: 1023px) {
+  .dl-shell-bar { position: relative; }
+  .dl-settings { position: static; }
+  .dl-settings .dl-settings-panel { right: 0; left: auto; top: calc(100% + 6px); }
+}
+
+/* ======================================================================================
+ * BRAND (decision D21): VIN Central "Deep Field". These rules come last so they win
+ * over the structural ones above without editing them line by line.
+ *   - the field behind the app (yard grid in light, the deep field in dark)
+ *   - the sticky, blurred 56 px nav; the wordmark with the indigo square mark
+ *   - lane-marker tabs: a brand rule under the active lane, never a filled pill
+ *   - page h1 in the display face (Barlow Condensed, uppercase in Latin only: Georgian has
+ *     no case, and uppercasing it would turn it into Mtavruli)
+ * ====================================================================================== */
+.dl-shell {
+  background-color: var(--bg);
+  background-image: var(--field);
+  background-size: var(--field-size);
+  background-attachment: fixed;
+  font-family: var(--font-ui);
+}
+
+.dl-shell-head.dl-shell-head {
+  position: sticky; top: 0; z-index: 30;
+  padding: 0 var(--sp4);
+  background: color-mix(in srgb, var(--card) 88%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  backdrop-filter: saturate(180%) blur(14px);
+  border-bottom: 1px solid var(--line);
+}
+.dl-shell-bar { max-width: var(--maxw); min-height: var(--nav-h); }
+.dl-shell-data {
+  max-width: var(--maxw); padding: 0 0 6px; font-family: var(--font-mono);
+  font-size: var(--fs-meta); color: var(--ink-faint); letter-spacing: .01em;
+}
+
+/* the wordmark */
+.dl-brand {
+  display: inline-flex; align-items: center; gap: 9px; min-height: 44px;
+  color: var(--ink); text-decoration: none; white-space: nowrap;
+}
+.dl-brand-mark {
+  width: 28px; height: 28px; border-radius: var(--r-sm); flex: none;
+  display: grid; place-items: center; background: var(--brand); color: var(--brand-contrast);
+}
+.dl-brand-name {
+  font-family: var(--font-display); font-size: 19px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .04em; line-height: 1;
+}
+.dl-brand--big .dl-brand-mark { width: 32px; height: 32px; }
+.dl-brand--big .dl-brand-name { font-size: 22px; }
+.dl-brand:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-sm); }
+
+/* top nav: lane markers. The tabs stretch to the bar's height; the active lane carries a
+   2 px brand rule at its foot, plus weight (never colour alone). */
+.dl-shell-bar:has(.dl-topnav) { align-items: stretch; }
+.dl-shell-bar:has(.dl-topnav) > .dl-brand,
+.dl-shell-bar:has(.dl-topnav) > .dl-shell-tools { align-self: center; }
+.dl-topnav { display: flex; align-self: stretch; margin-left: var(--sp2); }
+.dl-topnav ul { background: transparent; padding: 0; border-radius: 0; gap: 2px; align-items: stretch; }
+.dl-topnav li { display: flex; }
+.dl-topnav a {
+  min-height: var(--nav-h); padding: 0 13px; border-radius: 0; gap: 7px;
+  color: var(--ink-soft); font-size: 13.5px; font-weight: 500;
+  transition: color .12s ease-out, box-shadow .12s ease-out;
+}
+.dl-topnav a .dl-icon, .dl-topnav a svg { opacity: .8; }
+.dl-topnav a:hover { color: var(--ink); }
+.dl-topnav a.on { background: none; color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--brand); }
+.dl-topnav a:focus-visible { outline-offset: -2px; }
+
+.dl-morenav { display: flex; align-self: stretch; padding-left: var(--sp2); margin-left: var(--sp1); border-left: 1px solid var(--line); }
+.dl-morenav ul { align-items: stretch; gap: 2px; }
+.dl-morenav li { display: flex; }
+.dl-morenav a {
+  min-height: var(--nav-h); padding: 0 11px; border-radius: 0; color: var(--ink-soft); font-size: 13.5px;
+}
+.dl-morenav a:hover { color: var(--ink); text-decoration: none; }
+.dl-morenav a.on { color: var(--ink); font-weight: 600; text-decoration: none; box-shadow: inset 0 -2px 0 var(--brand); }
+.dl-morenav a:focus-visible { outline-offset: -2px; }
+
+.dl-shell-tools .dl-iconbtn { color: var(--ink-soft); border-radius: var(--r-sm); }
+.dl-shell-tools .dl-iconbtn:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.dl-langtoggle.langtoggle button.on { color: var(--brand-ink); border-color: var(--brand); }
+
+/* bottom nav (< 1024 px): the same glass, the lane marker at the top of the active item */
+.dl-bottomnav {
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  backdrop-filter: saturate(180%) blur(14px);
+  border-top: 1px solid var(--line);
+}
+.dl-bottomnav a { color: var(--ink-soft); }
+.dl-bottomnav a.on { color: var(--ink); }
+.dl-bottomnav a.on::before { background: var(--brand); left: 18%; right: 18%; height: 2px; border-radius: 0; }
+
+/* page headings: the display voice */
+.dl-shell-body .dl-page > h1,
+.dl-login > h1 {
+  font-family: var(--font-display); font-weight: 700; letter-spacing: .02em; line-height: 1.08;
+}
+.dl-shell-body .dl-page > h1:not(:lang(ka)),
+.dl-login > h1:not(:lang(ka)) { text-transform: uppercase; }
+
+/* settings + account popovers: Deep Field cards */
+.dl-settings-panel { border-radius: var(--r); box-shadow: var(--shadow-md); background: var(--card); }
+.dl-switch[aria-checked='true'] .dl-switch-track { background: var(--brand); }
+
+/* the sign-in page: vin-central's login card (indigo top rule) */
+.dl-login-shell .dl-shell-head.dl-shell-head { position: static; background: transparent; border-bottom: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.dl-login-shell .dl-login {
+  max-width: 420px; margin: var(--sp6) auto var(--sp7); padding: 26px 24px;
+  background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--brand);
+  border-radius: var(--r-lg); box-shadow: var(--shadow-md);
+}
+.dl-login-shell .dl-login-submit { width: 100%; justify-self: stretch; }
+@media (max-width: 480px) {
+  .dl-login-shell .dl-login { margin: var(--sp4) var(--sp4) var(--sp6); width: auto; }
+}
+
+@media (max-width: 1023px) {
+  .dl-shell-head.dl-shell-head { padding: 0 var(--sp3); }
+  .dl-shell-bar { min-height: var(--nav-h); }
+}
+/* 1024-1279 px: features add menu entries (shell/menu.ts), so the bar must not overflow.
+   Tabs lose their icons and some padding; the extra entries scroll if they still do not fit. */
+.dl-morenav { min-width: 0; }
+.dl-brand, .dl-topnav, .dl-shell-tools { flex: none; }
+.dl-morenav ul { overflow-x: auto; scrollbar-width: none; }
+.dl-morenav ul::-webkit-scrollbar { display: none; }
+.dl-morenav a { white-space: nowrap; }
+@media (max-width: 1279px) {
+  .dl-topnav a svg { display: none; }
+  .dl-topnav a { padding: 0 10px; }
+  .dl-morenav a { padding: 0 8px; }
+  /* a cut-off entry reads as "more this way" (vin-central's narrow tab strip did the same) */
+  .dl-morenav ul {
+    padding-right: 20px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+  }
+}
+
+/* Phones: the mark alone carries the brand in the app header (as vin-central hid its
+   wordmark below 720 px), so the tools stay on the one 56 px row. The sign-in page keeps
+   the full wordmark. */
+@media (max-width: 559px) {
+  .dl-shell:not(.dl-login-shell) .dl-brand-name {
+    position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  .dl-shell:not(.dl-login-shell) .dl-shell-bar { flex-wrap: nowrap; }
+  .dl-shell-tools { gap: 0; }
+}
+
+/* ==== ONE primary menu (UX refactor 2026-10-21): Car, All cars, Market, Dealers, Learn, Admin ==== */
+.dl-topnav { min-width: 0; flex: 0 1 auto; }
+.dl-topnav ul { overflow-x: auto; scrollbar-width: none; }
+.dl-topnav ul::-webkit-scrollbar { display: none; }
+.dl-topnav a { white-space: nowrap; }
+/* Georgian words are about twice as wide: condensed labels, no icons, tighter lanes */
+.dl-topnav--ka a { padding: 0 9px; font-size: 13px; }
+.dl-topnav--ka a svg { display: none; }
+@media (max-width: 1279px) { .dl-topnav a { padding: 0 9px; } }
+
+/* bottom bar: up to four entries + More. Georgian words are long: a smaller size, and break only between words */
+.dl-bottomnav a:lang(ka), .dl-bottomnav-morebtn:lang(ka) { font-size: 11px; overflow-wrap: normal; word-break: normal; letter-spacing: -0.01em; }
+.dl-bottomnav-morebtn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%;
+  min-height: var(--nav-h); padding: var(--sp1) 2px; position: relative; background: none; border: 0; cursor: pointer;
+  color: var(--ink-soft); font: inherit; font-size: 13px; line-height: 1.2;
+}
+.dl-bottomnav-morebtn.on { color: var(--ink); font-weight: 600; }
+.dl-bottomnav-morebtn.on::before { content: ''; position: absolute; top: 0; left: 18%; right: 18%; height: 2px; background: var(--brand); }
+.dl-bottomnav-morebtn:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; border-radius: var(--r-ctl); }
+.dl-bottomnav ul.dl-bottomnav-more {
+  display: grid; grid-auto-flow: row; grid-template-columns: 1fr; position: absolute; right: var(--sp2); bottom: calc(100% + 6px);
+  min-width: 200px; padding: var(--sp1); background: var(--card); border: 1px solid var(--line); border-radius: var(--r);
+  box-shadow: var(--shadow-md);
+}
+.dl-bottomnav ul.dl-bottomnav-more a {
+  flex-direction: row; justify-content: flex-start; gap: var(--sp3); min-height: 48px; padding: 0 var(--sp3);
+  font-size: var(--fs-2); border-radius: var(--r-sm);
+}
+.dl-bottomnav ul.dl-bottomnav-more a.on::before { display: none; }
+.dl-bottomnav ul.dl-bottomnav-more a.on { background: var(--brand-wash); color: var(--brand-ink); }
+/* phones: the data line stays one line (the date is also on #/home and in every PageHeader) */
+@media (max-width: 559px) {
+  .dl-shell-data { flex-wrap: nowrap; }
+  .dl-shell-data > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

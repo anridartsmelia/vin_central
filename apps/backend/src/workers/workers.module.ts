@@ -10,6 +10,8 @@ import { RunsModule } from '../runs/runs.module';
 import { WorkerJobsService } from './worker-jobs.service';
 import { WorkerJobsController, WorkerApiController } from './worker-jobs.controller';
 import { IngestService } from './ingest.service';
+import { JobsApiService } from './jobs-api.service';
+import { JobsController } from './jobs.controller';
 
 @Module({
   imports: [
@@ -20,8 +22,8 @@ import { IngestService } from './ingest.service';
     ProvenanceModule,
     RunsModule,
   ],
-  providers: [WorkerJobsService, IngestService],
-  controllers: [WorkerJobsController, WorkerApiController],
-  exports: [WorkerJobsService],
+  providers: [WorkerJobsService, IngestService, JobsApiService],
+  controllers: [WorkerJobsController, WorkerApiController, JobsController],
+  exports: [WorkerJobsService, JobsApiService],
 })
 export class WorkersModule {}

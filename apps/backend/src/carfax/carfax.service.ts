@@ -1,4 +1,5 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { apiError } from '../common/api-error';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -49,7 +50,9 @@ export class CarfaxService {
 
   private async login(): Promise<string> {
     if (!this.user || !this.password) {
-      throw new Error('CARFAX_USER / CARFAX_PASSWORD are not configured.');
+      // 503 provider_not_configured, not a bare Error (a 500): the web app shows "not configured". The message is unchanged, so the
+      // attempt is still recorded as NotConfigured by collect() below.
+      throw apiError(503, 'provider_not_configured', 'CARFAX_USER / CARFAX_PASSWORD are not configured.');
     }
     const res = await this.post('auth', { username: this.user, password: this.password });
     if (!res.ok) throw new Error(`CarFax login failed (${res.status}).`);

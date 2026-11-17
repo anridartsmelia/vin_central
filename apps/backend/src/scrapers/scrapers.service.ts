@@ -53,7 +53,23 @@ export class ScrapersService {
       throw new Error(`Unknown scraper '${sourceKey}' (use copart|iaai|autoastat).`);
     }
     if (!vin) throw new Error(`Scraper 'autoastat' requires a vin.`);
-    return this.spawnLocal(vin);
+    // A child process of the API is a developer-machine feature. It is off unless the operator turns it on, so a deployed API never spawns one,
+    // and the VIN is checked before it becomes an argument.
+    if (this.config.get<string>('ALLOW_LOCAL_SPAWN', '').trim().toLowerCase() !== 'true') {
+      throw new Error(`Scraper 'autoastat' runs a local browser on an operator machine; it is disabled here (set ALLOW_LOCAL_SPAWN=true on that machine).`);
+    }
+    if (!/^[A-HJ-NPR-Z0-9]{17}$/i.test(vin)) throw new Error(`'${String(vin).slice(0, 20)}' is not a VIN (17 letters and digits).`);
+    return this.spawnLocal(vin.toUpperCase());
+  }
+
+  /** The environment a spawned scraper gets: the API's own, without anything that looks like a secret or a database address. */
+  private childEnv(): NodeJS.ProcessEnv {
+    const out: NodeJS.ProcessEnv = {};
+    for (const [k, v] of Object.entries(process.env)) {
+      if (/SECRET|TOKEN|PASSWORD|PASSWD|PRIVATE|CREDENTIAL|API_KEY|DATABASE_URL|^PG[A-Z]*$|ASSERTION|KEY$/i.test(k)) continue;
+      out[k] = v;
+    }
+    return out;
   }
 
   /** Legacy operator-machine path for autoastat (real, visible browser). */
@@ -72,7 +88,7 @@ export class ScrapersService {
     const logStream = fs.createWriteStream(logPath, { flags: 'a' });
 
     this.logger.log(`Spawning autoastat scraper for ${vin}`);
-    const child = spawn(python, [script, vin], { cwd: this.radDir, env: { ...process.env } });
+    const child = spawn(python, [script, vin], { cwd: this.radDir, env: this.childEnv() });
     child.stdout.pipe(logStream);
     child.stderr.pipe(logStream);
 

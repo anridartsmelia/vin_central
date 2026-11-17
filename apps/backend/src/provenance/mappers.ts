@@ -24,7 +24,9 @@ export function mapNhtsa(raw: Record<string, any> | null | undefined): AttrIn[] 
   push(o, 'body', r.BodyClass, 'specs');
   push(o, 'fuel', r.FuelTypePrimary, 'specs');
   push(o, 'drive', r.DriveType, 'specs');
-  push(o, 'displacement', r.DisplacementL, 'specs', 'L');
+  // NHTSA writes up to 9 decimals ('2.998832712'); one decimal is what a reader expects ('3.0 L').
+  const disp = Number(r.DisplacementL);
+  push(o, 'displacement', r.DisplacementL != null && r.DisplacementL !== '' && Number.isFinite(disp) && disp > 0 ? disp.toFixed(1) : r.DisplacementL, 'specs', 'L');
   push(o, 'plant', r.PlantCity, 'specs');
   push(o, 'manufacturer', r.Manufacturer, 'specs');
   return o;

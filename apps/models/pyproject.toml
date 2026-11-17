@@ -1,0 +1,68 @@
+# apps/models/pyproject.toml - the platform's Python models package: registry, startup assert, and (later packages) the API and workers.
+#
+# What this file is FOR: it names what each ROLE of the models service needs on top of the base, so DevOps and the CI know the
+# split (serve | batch | gpu). It is NOT how the staged environment is built: ~/platform/venv-models is installed from
+# requirements.lock (pinned, hash-checked, --no-deps), and platform_models itself is found by PYTHONPATH like the library.
+# Never `pip install` this project into that venv, and never install `demandlab` anywhere: platform_models.startup_assert refuses a
+# process that finds the demand-lab library as an installed or editable distribution (it would resolve data in the LIVE tree).
+#
+# The version bounds below are the floors that the lock currently satisfies; the lock is the authority.
+[project]
+name = "platform-models"
+version = "0.1.0"
+description = "Caucasus Auto platform: model registry, serving pointer, startup assert, models API and workers"
+requires-python = ">=3.14"
+dependencies = [
+  # registry (adopt, promote, rollback), startup assert: Postgres, parquet footers and file hashing only
+  "psycopg[binary]>=3.3",
+  "pyarrow>=26",
+]
+
+[project.optional-dependencies]
+# role api / estimate: the Python API and the estimate workers (read-only on data, vin_models database role)
+serve = [
+  "fastapi>=0.143",
+  "uvicorn>=0.54",
+  "httpx>=0.28",
+  "PyJWT>=2.15",
+  "cryptography>=50",
+  "duckdb>=1.5",
+  "pandas>=3.0",
+  "numpy>=2.5",
+  "scikit-learn>=1.9",
+  "scipy>=1.18",
+  "statsmodels>=0.15",
+  "cloudpickle>=3.1",
+  "python-dotenv>=1.2",
+]
+# role batch: freezes, derive, backtests, retention, backups, dealers (vin_batch database role); serve's libraries plus the training side
+batch = [
+  "platform-models[serve]",
+  "joblib>=1.6",
+  "threadpoolctl>=3.7",
+  "matplotlib>=3.11",
+  "psutil>=7.2",
+]
+# role gpu: neural and foundation-model training and scoring (one job at a time on the GPU host)
+gpu = [
+  "platform-models[batch]",
+  "torch>=2.14",
+  "neuralforecast>=3.3",
+  "pytorch-lightning>=2.6",
+  "chronos-forecasting>=2.3",
+  "timesfm>=2.0",
+  "peft>=0.21",
+  "transformers>=5.19",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["platform_models*"]
+exclude = ["platform_models.registry.tests*"]
+namespaces = true
+
+[tool.setuptools.package-data]
+"platform_models.registry" = ["golden_spec.json"]

@@ -1,0 +1,6 @@
+{
+  "usable": false, "max_bid": null, "basis": "vinprice_champion",
+  "reference": { "source": "price_engine", "label_code": "price_engine_reference", "issued": false, "max_bid": null, "delta_pct": null, "coverage": { "covered": null, "code": null } },
+  "validation": { "status": "not_tested", "rests_on": ["resale"], "unvalidated": [{ "target": "resale", "reason_code": "not_tested" }] },
+  "blocking": ["The repair cost is not known."]
+}

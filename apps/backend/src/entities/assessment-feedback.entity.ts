@@ -13,7 +13,7 @@ import type { Role } from './user.entity';
  * Three axes, not a thumb: an expert can dislike a correct REJECTED verdict and
  * like a confident wrong one, and six months from now nobody can tell which a
  * thumb meant. `correct` / `incorrect` / `missing` is a claim about the world,
- * which is the only kind of row Phase 2 can use.
+ * which is the only kind of row the improvement step can use.
  */
 export const FEEDBACK_VERDICTS = [
   'correct',

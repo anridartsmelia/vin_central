@@ -1,0 +1,95 @@
+/* Dealers section. Uses only the app's tokens (styles.css :root), so light,
+   dark and Georgian font stacks follow automatically. */
+.dl-subnav { margin-bottom: 14px; }
+.dl-back { margin: 0 0 10px; display: inline-block; }
+.dl-small { font-size: 12.5px; }
+.dl-chips { margin: 4px 0 12px; }
+.dl-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: stretch; }
+.dl-search { flex: 1 1 260px; margin-bottom: 0 !important; }
+.dl-filters select {
+  flex: 0 1 180px; min-width: 0; padding: 9px 10px; border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong); background: var(--card); color: var(--ink); font: inherit; font-size: 13.5px;
+}
+.dl-tablecard { overflow: hidden; margin-bottom: 14px; }
+.dl-tablewrap { overflow-x: auto; }
+.dl-dim { opacity: .55; transition: opacity .15s; }
+.dl-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.dl-table th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .04em; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.dl-table td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.dl-table tbody tr { cursor: pointer; }
+.dl-lots tbody tr { cursor: default; }
+.dl-table tbody tr:hover { background: var(--brand-wash); }
+.dl-table tbody tr:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.dl-r { text-align: right !important; }
+.dl-name { font-weight: 600; color: var(--ink); }
+.dl-score { font-family: var(--font-mono); font-weight: 600; font-size: 15px; }
+.dl-neg { color: var(--bad); }
+.dl-src { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; background: var(--live-wash); color: var(--live); }
+.dl-ai-row { background: var(--brand-wash); }
+
+.dl-status { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--line); color: var(--ink-soft); white-space: nowrap; }
+.dl-status-active { background: var(--good-wash); color: var(--good); }
+.dl-status-slowing { background: var(--warn-wash); color: var(--warn); }
+.dl-status-dormant { background: var(--bad-wash); color: var(--bad); }
+.dl-status-new { background: var(--live-wash); color: var(--live); }
+
+.dl-state { display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; border-radius: var(--r); border: 1px dashed var(--line-strong); color: var(--ink-soft); margin: 8px 0 14px; font-size: 13.5px; }
+.dl-state b { color: var(--ink); }
+.dl-state p { margin: 4px 0 0; font-size: 12.5px; color: var(--ink-faint); }
+.dl-state-error { border-style: solid; border-color: var(--bad); background: var(--bad-wash); }
+.dl-state-preparing { background: var(--live-wash); border-color: var(--live); }
+
+.dl-profile > .card { margin-bottom: 14px; }
+.dl-grid { margin-bottom: 14px; }
+.dl-head-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.dl-title { font-family: var(--font-display); font-size: clamp(24px, 4vw, 32px); margin: 0 0 4px; line-height: 1.1; }
+.dl-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 18px; margin: 14px 0 0; }
+.dl-facts-2 { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.dl-facts dt { font-size: 11.5px; color: var(--ink-faint); margin-bottom: 2px; }
+.dl-facts dd { margin: 0; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.dl-cardhead { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.dl-cardhead .cardtitle { margin: 0; }
+.dl-subtitle { font-size: 13px; font-weight: 600; margin: 14px 0 4px; }
+
+.dl-score-row { display: flex; gap: 18px; align-items: center; }
+.dl-score-big { display: flex; align-items: baseline; gap: 4px; }
+.dl-score-num { font-family: var(--font-display); font-size: 46px; font-weight: 700; line-height: 1; color: var(--brand-ink); }
+.dl-score-label { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+.dl-parts { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; }
+.dl-parts li { display: grid; grid-template-columns: minmax(120px, 1fr) auto auto; gap: 4px 12px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--bg); align-items: baseline; }
+.dl-part-name { font-weight: 600; }
+.dl-part-why { grid-column: 1 / -1; font-size: 12.5px; color: var(--ink-soft); }
+
+.dl-brief p { margin: 0 0 10px; line-height: 1.6; font-size: 14.5px; white-space: pre-line; }
+.dl-brief.ka { font-family: var(--font-ka); }
+
+.dl-recgroups { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; }
+.dl-recs { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 10px; }
+.dl-rec-top { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.dl-unit { font-weight: 600; text-align: left; }
+.dl-rec-score { font-family: var(--font-mono); font-size: 12.5px; margin-left: auto; }
+.dl-reason { margin: 3px 0 0; font-size: 13px; color: var(--ink-soft); line-height: 1.5; }
+.dl-explain { display: block; line-height: 1.5; }
+
+.dl-topunits { margin: 0 0 6px; padding-left: 20px; display: grid; gap: 4px; font-size: 13.5px; }
+.dl-topunits li > * { vertical-align: baseline; }
+.dl-topunits li { display: list-item; }
+.dl-topunits li .mono { float: right; font-size: 12px; }
+.dl-mix { margin-top: 6px; }
+.dl-barrow { grid-template-columns: 110px 1fr 56px; }
+.dl-cols { height: 110px; margin-top: 6px; }
+
+.dl-risks { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 13.5px; }
+.dl-verdict { margin-bottom: 14px; border-left: 4px solid var(--line-strong); }
+.dl-verdict-won { border-left-color: var(--good); }
+.dl-verdict-lost { border-left-color: var(--warn); }
+.dl-segcards { margin-bottom: 14px; }
+.dl-seg-n { font-size: 34px; }
+
+@media (max-width: 720px) {
+  .dl-hide-sm { display: none; }
+  .dl-recgroups { grid-template-columns: 1fr; }
+  .dl-filters select { flex: 1 1 45%; }
+  .dl-table th, .dl-table td { padding: 9px 8px; }
+  .dl-score-num { font-size: 38px; }
+}

@@ -102,24 +102,14 @@ def on_login_page(page) -> bool:
     return LOGIN_HOST in page.url
 
 
-def is_logged_out(page) -> bool:
-    """True if the iaai.com header still shows a 'Log In' link (guest)."""
-    try:
-        return page.evaluate(
-            "() => [...document.querySelectorAll('a')]"
-            ".some(a => /^log ?in$/i.test((a.innerText||'').trim()))"
-        )
-    except Exception:
-        return True
-
-
 def do_login(page, email: str, password: str) -> None:
     log("Opening dashboard (redirects to login if logged out)...")
     page.goto(DASHBOARD_URL, wait_until="domcontentloaded")
     page.wait_for_timeout(2500)
 
-    # Genuinely logged in = on iaai.com (not the login host) and NO 'Log In' link.
-    if not on_login_page(page) and not is_logged_out(page):
+    # Genuinely logged in = on iaai.com (not the login host) AND a positive
+    # logout control. "No 'Log In' link" alone gives false positives.
+    if not on_login_page(page) and is_logged_in_iaai(page):
         log("Already logged in (session reused).")
         return
 
@@ -197,11 +187,19 @@ def do_login(page, email: str, password: str) -> None:
 
 
 def is_logged_in_iaai(page) -> bool:
-    """Positive authenticated marker: a 'Log Out'/'Sign Out' link exists."""
+    """Positive authenticated marker: a 'Log Out'/'Sign Out' control exists.
+
+    The current iaai.com header tucks Log Out inside the collapsed account
+    menu (the bar shows the member's name/initials instead), so its innerText
+    can be empty. Match on textContent too, and on a logout href — still a
+    POSITIVE marker: a guest page has no logout control at all.
+    """
     try:
         return page.evaluate(
             "() => [...document.querySelectorAll('a,button')]"
-            ".some(e => /log ?out|sign ?out/i.test((e.innerText||'').trim()))"
+            ".some(e => /log ?out|sign ?out/i.test("
+            "((e.innerText||'') + ' ' + (e.textContent||'')).trim())"
+            " || /log-?out|sign-?out/i.test(e.getAttribute('href')||''))"
         )
     except Exception:
         return False

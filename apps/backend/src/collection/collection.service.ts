@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ApiAuctionsRecord } from '../entities/apiauctions-record.entity';
@@ -19,6 +19,7 @@ import { GatheringService, SKIPPED } from '../gathering/gathering.service';
 import { JobQueueService } from '../gathering/job-queue.service';
 import { CarfaxService } from '../carfax/carfax.service';
 import { AutohelperbotService } from '../autohelperbot/autohelperbot.service';
+import { AHB_OFF_MESSAGE, scrapersOn } from '../common/demo-paid-off';
 
 /**
  * Every source a single VIN can be looked up in. A search collects all of them
@@ -48,8 +49,6 @@ type Outcome = 'fetched' | 'cached' | 'failed';
 
 @Injectable()
 export class CollectionService {
-  private readonly logger = new Logger(CollectionService.name);
-
   constructor(
     @InjectRepository(ApiAuctionsRecord) private apiRepo: Repository<ApiAuctionsRecord>,
     @InjectRepository(NhtsaDecode) private nhtsaRepo: Repository<NhtsaDecode>,
@@ -253,6 +252,10 @@ export class CollectionService {
                 outcome.autohelperbot = 'cached';
                 return SKIPPED;
               }
+              // An instance without scrapers (the demo, DEMO_PAID_OFF=true) never queues the worker-fleet job: no
+              // worker would take it. The step fails at once with the reason, so the VIN ends `partial` and the AI
+              // readiness gate counts AutoHelperBot as asked (degraded), instead of a scrape_jobs row left pending.
+              if (!scrapersOn()) throw new Error(AHB_OFF_MESSAGE);
               await this.collectAutohelperbot(vin, force);
               outcome.autohelperbot = 'fetched';
             },

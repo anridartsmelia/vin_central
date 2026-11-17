@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.invalid/schemas/error.schema.json",
+  "title": "Error envelope",
+  "description": "One error body for every route under /api. A superset of the NestJS default (statusCode, message, error) so existing readers keep working; new readers use code.",
+  "type": "object",
+  "required": ["statusCode", "error", "message", "code", "rid"],
+  "additionalProperties": false,
+  "properties": {
+    "statusCode": { "type": "integer", "minimum": 400, "maximum": 599 },
+    "error": { "type": "string", "description": "The HTTP reason phrase, as NestJS writes it." },
+    "message": { "type": "string", "description": "A sentence in English, safe to show. Never a stack trace, never a SQL fragment, never a path." },
+    "code": { "$ref": "common.schema.json#/$defs/errorCode" },
+    "rid": { "$ref": "common.schema.json#/$defs/requestId" },
+    "retry_after_s": { "type": "integer", "minimum": 1, "maximum": 3600, "description": "Present on 429 and on 503 busy; equals the Retry-After header." },
+    "params": { "type": "object", "description": "Values the client needs to write the sentence in its own language (for example the earliest allowed as_of)." },
+    "details": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["field", "issue"],
+        "additionalProperties": false,
+        "properties": {
+          "field": { "type": "string" },
+          "issue": { "$ref": "common.schema.json#/$defs/code" },
+          "message": { "type": "string" }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "statusCode": { "const": 429 } }, "required": ["statusCode"] },
+      "then": { "required": ["retry_after_s"] }
+    },
+    {
+      "if": { "properties": { "code": { "const": "busy" } }, "required": ["code"] },
+      "then": { "required": ["retry_after_s"], "properties": { "statusCode": { "const": 503 } } }
+    }
+  ]
+}

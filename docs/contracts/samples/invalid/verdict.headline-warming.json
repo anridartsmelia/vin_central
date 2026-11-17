@@ -1,0 +1,8 @@
+{
+  "call": "unknown", "headline": "Prices are still being prepared", "headline_code": "warming", "headline_vars": {},
+  "max_bid": null, "current_bid": null, "headroom": null,
+  "reasons": [], "reason_codes": [], "risks": [],
+  "repair_used": null, "repair_source": null, "resale": null, "source": null, "snapshot": null, "lang": "en", "text_lang": "en",
+  "live_bid": { "present": false, "kind": "none", "amount_seen_usd": null, "source": null, "observed_at": null, "age_s": null, "age_state": "none", "max_age_h": 6, "auction_at": null, "auction_state": "unknown", "decision_use": "none" },
+  "validation": { "status": "not_tested", "rests_on": [], "unvalidated": [{ "target": "resale", "reason_code": "not_tested" }] }
+}

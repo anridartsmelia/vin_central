@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.invalid/schemas/legacy-vinprice.schema.json",
+  "title": "The library's own vinprice answer: only the fields this contract reads",
+  "description": "What GET /api/vinprice and /api/vinprice/estimate return today (demandlab, unmodified). This is NOT a contract of the new platform: it states the fields the new contract derives from (max bid, price-engine reference, per-target validation, the bid on the lot, why a car is refused), so that a library change which drops one of them is caught against the P0.7 baseline payloads. Everything else in the answer passes through untouched and is allowed.",
+  "type": "object",
+  "required": ["ok", "resolution"],
+  "properties": {
+    "ok": { "type": "boolean" },
+    "resolution": {
+      "type": "object",
+      "required": ["found", "is_car"],
+      "properties": {
+        "found": { "type": "boolean" },
+        "is_car": { "type": "boolean" },
+        "refused": { "type": ["string", "null"] },
+        "not_a_car_reason": { "type": ["string", "null"] }
+      }
+    }
+  },
+  "if": { "properties": { "ok": { "const": true } }, "required": ["ok"] },
+  "then": {
+    "required": ["as_of", "inputs", "car", "targets", "max_bid", "price_engine", "price_engine_coverage", "warming"],
+    "properties": {
+      "as_of": { "$ref": "common.schema.json#/$defs/isoDate" },
+      "inputs": { "type": "object", "required": ["derived", "central"] },
+      "car": {
+        "type": "object",
+        "required": ["make", "model", "year"],
+        "properties": {
+          "current_bid": { "type": ["number", "null"] },
+          "source": { "type": ["string", "null"] }
+        }
+      },
+      "targets": {
+        "type": "object",
+        "required": ["resale", "new", "auction"],
+        "properties": {
+          "resale": { "$ref": "#/$defs/target" },
+          "new": { "$ref": "#/$defs/target" },
+          "auction": { "$ref": "#/$defs/target" }
+        }
+      },
+      "max_bid": {
+        "type": "object",
+        "required": ["usable", "max_bid", "before_repair", "blocking"],
+        "properties": {
+          "usable": { "type": "boolean" },
+          "max_bid": { "type": ["integer", "null"] },
+          "before_repair": { "type": "integer" },
+          "blocking": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "price_engine": {
+        "type": "object",
+        "required": ["issued"],
+        "properties": {
+          "issued": { "type": "boolean" },
+          "unit": { "type": ["string", "null"] },
+          "central": { "type": "integer" },
+          "low": { "type": "integer" },
+          "high": { "type": "integer" }
+        }
+      },
+      "price_engine_coverage": {
+        "type": "object",
+        "required": ["covered", "code"],
+        "properties": {
+          "covered": { "type": ["boolean", "null"] },
+          "code": { "type": ["string", "null"] }
+        }
+      },
+      "warming": { "type": "boolean" }
+    }
+  },
+  "else": { "required": ["reason"], "properties": { "reason": { "type": "string" } } },
+  "$defs": {
+    "target": {
+      "type": "object",
+      "required": ["ok"],
+      "properties": {
+        "ok": { "type": "boolean" },
+        "champion": { "type": ["object", "null"], "properties": { "approach": { "type": "string" }, "why": { "type": "string" } } },
+        "backtest": {
+          "type": ["object", "null"],
+          "properties": {
+            "rows": { "type": "integer" },
+            "splits": { "type": "integer" },
+            "provisional": { "type": ["object", "null"] }
+          }
+        }
+      },
+      "if": { "properties": { "ok": { "const": true } }, "required": ["ok"] },
+      "then": { "required": ["champion", "backtest"] }
+    }
+  }
+}

@@ -1,0 +1,121 @@
+/*
+ * Learn pages (WP9; spec 4.15-4.20, 7). Built on the shared tokens and kit (shared/tokens.css,
+ * shared/kit.css): single column at 680px, labels wrap, no fixed widths, no uppercase,
+ * nothing under 12px. Every class starts with dl-learn-.
+ */
+
+.dl-learn h2 { font-size: var(--fs-q); line-height: 1.3; margin: 0 0 var(--sp3); }
+.dl-learn h2 + .dl-row { border-top: 1px solid var(--line); }
+.dl-learn-lede { color: var(--ink2); margin: 0 0 var(--sp5); max-width: 62ch; }
+.dl-learn-back { display: inline-flex; align-items: center; gap: var(--sp1); margin: 0 0 var(--sp2); }
+.dl-learn-note { color: var(--ink2); font-size: var(--fs-2); margin: var(--sp3) 0; }
+.dl-learn-after { margin: var(--sp3) 0 0; color: var(--ink2); }
+.dl-learn-k { font-weight: 600; }
+.dl-learn-count { font-variant-numeric: tabular-nums; color: var(--ink2); font-weight: 600; }
+
+/* chips used as links: question groups */
+.dl-learn-groups { display: flex; flex-wrap: wrap; gap: var(--sp1) 0; margin: 0 0 var(--sp4); }
+.dl-learn a.dl-chip { text-decoration: none; }
+.dl-learn a.dl-chip[aria-current='page'] { background: var(--s1-soft); border-color: var(--s1); font-weight: 600; }
+
+.dl-learn-filter { max-width: 360px; margin: 0 0 var(--sp4); }
+.dl-learn-filter select, .dl-learn-search input, .dl-learn input[type='search'] {
+  width: 100%; min-height: 44px; padding: 0 var(--sp3); border: 1px solid var(--line-strong);
+  border-radius: var(--r-ctl); background: var(--panel); color: var(--ink); font: inherit;
+}
+
+/* method cards */
+.dl-learn-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp3); }
+@media (min-width: 720px) { .dl-learn-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dl-learn-card {
+  display: flex; flex-direction: column; gap: var(--sp2); min-width: 0;
+  padding: var(--sp4); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel);
+}
+.dl-learn-card-name {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp2);
+  width: 100%; min-height: 44px; padding: 0; background: none; border: 0; cursor: pointer;
+  color: var(--ink); font: 600 var(--fs-body)/1.35 var(--font); text-align: left; overflow-wrap: anywhere;
+}
+.dl-learn-card-name:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.dl-learn-card-name:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.dl-learn-card-name > .dl-icon { color: var(--muted); margin-top: 2px; }
+.dl-learn-card-meta { display: flex; flex-wrap: wrap; gap: var(--sp2); align-items: center; }
+.dl-learn-card-one { margin: 0; color: var(--ink2); }
+.dl-learn-card-foot { margin: 0; font-size: var(--fs-2); color: var(--ink2); }
+.dl-learn-card .dl-link { align-self: flex-start; min-height: 44px; }
+.dl-learn-checking { font-size: var(--fs-meta); color: var(--ink2); }
+
+.dl-learn-kinds-wrap { margin-top: var(--sp6); }
+.dl-learn-kinds { margin: 0; }
+.dl-learn-kinds > div + div { margin-top: var(--sp4); padding-top: var(--sp4); border-top: 1px solid var(--line); }
+.dl-learn-kinds dt { font-weight: 600; }
+.dl-learn-kinds dd { margin: var(--sp1) 0 0; }
+.dl-learn-kinds dd p { margin: var(--sp1) 0 0; }
+
+/* glossary and data sources */
+.dl-learn-search { margin: 0 0 var(--sp4); max-width: 480px; }
+.dl-learn-terms { list-style: none; margin: 0 0 var(--sp4); padding: 0; }
+.dl-learn-term { padding: var(--sp3) 0; border-bottom: 1px solid var(--line); }
+.dl-learn-term-name {
+  min-height: 44px; padding: 0; background: none; border: 0; cursor: pointer; color: var(--info-ink);
+  font: 600 var(--fs-body)/1.35 var(--font); text-align: left; text-decoration: underline;
+  text-decoration-style: dotted; text-underline-offset: 3px; overflow-wrap: anywhere;
+}
+.dl-learn-term-name:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.dl-learn-term-aka { color: var(--ink2); font-size: var(--fs-2); }
+.dl-learn-term-short { margin: var(--sp1) 0 0; color: var(--ink2); }
+.dl-learn-term-when { margin: var(--sp1) 0 0; font-size: var(--fs-2); color: var(--ink2); }
+
+/* how we test */
+.dl-learn-steps { margin: 0; padding-left: 1.4em; }
+.dl-learn-steps > li + li { margin-top: var(--sp5); }
+.dl-learn-steps > li::marker { font-weight: 700; color: var(--ink2); }
+.dl-learn-steps h2 { font-size: var(--fs-body); margin-bottom: var(--sp2); }
+.dl-learn-steps ul { padding-left: 1.1em; }
+.dl-learn-steps ul li + li { margin-top: var(--sp2); }
+.dl-learn-example { margin: var(--sp3) 0 0; }
+.dl-learn-example > div { padding: var(--sp2) 0; border-bottom: 1px solid var(--line); }
+.dl-learn-example dt { font-weight: 600; }
+.dl-learn-example dd { margin: var(--sp1) 0 0; }
+.dl-learn-levels { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp3); }
+
+/* AI page: the best of each kind */
+.dl-learn-best { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp3); margin-top: var(--sp5); }
+@media (min-width: 620px) { .dl-learn-best { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); } }
+.dl-learn-best-item { padding: var(--sp3) var(--sp4); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); min-width: 0; }
+.dl-learn-best-k { margin: 0 0 var(--sp2); font-size: var(--fs-2); font-weight: 600; color: var(--ink2); }
+.dl-learn-best-v { margin: var(--sp2) 0 0; font-size: var(--fs-2); }
+.dl-learn-best-rank { margin: var(--sp1) 0 0; font-size: var(--fs-meta); color: var(--ink2); }
+.dl-learn .dl-fold { margin-top: var(--sp5); }
+
+/* presenter walk: large type, one step per screen */
+.dl-learn-walk { padding: var(--sp5) 0; min-height: 50vh; }
+.dl-learn-walk-count { margin: 0 0 var(--sp2); color: var(--ink2); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.dl-learn-walk h2 { font-size: 30px; line-height: 1.2; margin: 0 0 var(--sp4); }
+.dl-learn-walk h2:focus { outline: none; }
+.dl-learn-walk-body { font-size: 20px; line-height: 1.55; }
+.dl-learn-walk-body p, .dl-learn-walk-body ul { margin: 0 0 var(--sp4); }
+.dl-learn-walk-body li + li { margin-top: var(--sp3); }
+.dl-learn-walk .dl-btn { white-space: normal; text-align: left; min-height: 48px; }
+@media (min-width: 1024px) {
+  .dl-learn-walk h2 { font-size: 40px; }
+  .dl-learn-walk-body { font-size: 24px; }
+}
+.dl-learn-walk-nav { display: flex; justify-content: space-between; gap: var(--sp3); flex-wrap: wrap; }
+
+@media print {
+  .dl-learn-noprint { display: none !important; }
+  .dl-learn-card { break-inside: avoid; }
+}
+
+/* #/learn/calc "How the numbers are calculated" (2026-10-26) */
+.dl-learn-calc { margin: 0 0 var(--sp6); min-width: 0; }
+.dl-learn-calc p { max-width: 72ch; }
+.dl-learn-calc-tag { display: inline-block; vertical-align: middle; margin-left: var(--sp1); padding: 1px 8px; border-radius: 999px;
+  border: 1px solid var(--line-strong); font-size: var(--fs-meta); font-weight: 600; color: var(--ink2); }
+.dl-learn-calc-tag--ml { border-color: var(--warn); color: var(--warn-ink, var(--warn)); }
+.dl-learn-calc-list { margin: var(--sp2) 0 var(--sp3); padding-left: 1.2em; max-width: 72ch; }
+.dl-learn-calc-list li + li { margin-top: var(--sp1); }
+.dl-learn-calc-example { padding: var(--sp3); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); min-width: 0; }
+.dl-learn-calc .dl-table-wrap { margin: var(--sp3) 0; }
+.dl-learn-calc-sources code { font-family: var(--mono); font-size: var(--fs-meta); overflow-wrap: anywhere; }

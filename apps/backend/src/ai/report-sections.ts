@@ -13,7 +13,7 @@
  */
 
 export interface ReportSection {
-  /** Stable key. Appears in exports and in Phase 2 groupings, so never rename. */
+  /** Stable key. Appears in exports and groupings, so never rename. */
   key: string;
   /** Canonical address of the block. Synthetic where the block spans fields. */
   path: string;

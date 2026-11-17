@@ -51,8 +51,8 @@ export class UsersController {
   }
 
   @Post()
-  create(@Body() body: CreateUserDto) {
-    return this.users.create(body);
+  create(@Body() body: CreateUserDto, @CurrentUser() me: AuthUser) {
+    return this.users.create(body, me.role);
   }
 
   @Patch(':id')
@@ -61,7 +61,7 @@ export class UsersController {
     @Body() body: UpdateUserDto,
     @CurrentUser() me: AuthUser,
   ) {
-    return this.users.update(id, body, me.id);
+    return this.users.update(id, body, me.id, me.role);
   }
 
   @Delete(':id')

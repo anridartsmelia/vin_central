@@ -44,7 +44,7 @@ interface RawMark {
 }
 
 /**
- * Reviewer feedback on assessments — Phase 1, collection only.
+ * Reviewer feedback on assessments — collection only.
  *
  * Two rules shape everything here:
  *
@@ -213,7 +213,7 @@ export class AiFeedbackService {
 
     // A section-level 'correct' or its withdrawal both fan out over the items.
     // Withdrawal has to: a reviewer who un-ticks "all correct" has withdrawn the
-    // labels it created, and leaving them behind would keep feeding Phase 2
+    // labels it created, and leaving them behind would keep feeding the improvement step
     // labels a human explicitly took back.
     const fansOut =
       (verdict === 'correct' || verdict === 'retracted') &&
@@ -241,7 +241,7 @@ export class AiFeedbackService {
               defect: null,
               comment: null,
               // Weaker evidence than a mark someone actually looked at, and
-              // labelled as such so Phase 2 can weight or exclude it.
+              // labelled as such so the improvement step can weight or exclude it.
               origin: 'affirmed',
             }),
           );
@@ -309,7 +309,7 @@ export class AiFeedbackService {
   // --------------------------------------------------------------- exports
 
   /**
-   * Everything a Phase 2 pass needs, flat, newest first. Georgian comments are
+   * Everything the improvement step needs, flat, newest first. Georgian comments are
    * exported verbatim: the reviewer's own words are the evidence, and a
    * paraphrase would be the thing we then trained on.
    */
@@ -338,7 +338,7 @@ export class AiFeedbackService {
   }
 
   /**
-   * The Phase 2 dashboard, and an honest one: at single-digit assessment counts
+   * The improvement dashboard, and an honest one: at single-digit assessment counts
    * every rate here is noise, so the raw counts are reported and no percentage
    * is computed for the caller.
    */

@@ -1,8 +1,10 @@
 import { BadRequestException, Body, Controller, Param, Post } from '@nestjs/common';
 import { ScrapersService } from './scrapers.service';
-import { AuthUser, CurrentUser } from '../auth/decorators';
+import { AuthUser, CurrentUser, Roles } from '../auth/decorators';
 
+/** Admin and above (docs/contracts/access-matrix.md scrape.trigger): an expert starts no scraper. */
 @Controller('scrape')
+@Roles('superadmin', 'admin')
 export class ScrapersController {
   constructor(private readonly scrapers: ScrapersService) {}
 

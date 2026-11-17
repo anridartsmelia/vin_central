@@ -1,0 +1,156 @@
+/*
+ * The Car page and its answer (WP3). Imported by CarAnswer.tsx, so VIN Oracle gets it too
+ * through the @dl alias. Tokens only (shared/tokens.css); every class starts with car-.
+ * Mobile first: 375px is the base, 768px allows two columns inside sheets.
+ */
+
+/* ---- entry page and the compact form ---- */
+.car-entry > h1, .car-page > h1 { font-size: var(--fs-q); line-height: 1.3; margin: 0 0 var(--sp4); }
+.car-form { display: grid; gap: var(--sp3); }
+/* text fields fill the row; a checkbox keeps its own size (VIN Oracle at 375px drew it 343px wide) */
+.car-form .dl-field input:not([type=checkbox]), .car-compact .dl-field input:not([type=checkbox]) { width: 100%; }
+.car-form-row { display: grid; gap: var(--sp3); grid-template-columns: 1fr; align-items: end; } /* the VIN and repair fields line up on their inputs, whatever the labels above them */
+@media (min-width: 560px) {
+  .car-form-row { grid-template-columns: 2fr 1fr; }
+}
+.car-check { display: flex; gap: var(--sp2); align-items: flex-start; }
+.car-check input { width: 22px; height: 22px; margin: 2px 0 0; flex: none; }
+.car-go { width: 100%; min-height: 48px; font-size: var(--fs-body); font-weight: 600; }
+.car-chips { display: flex; flex-wrap: wrap; gap: var(--sp2); margin: var(--sp4) 0 var(--sp2); align-items: center; }
+.car-chips-k { color: var(--ink2); font-size: var(--fs-2); width: 100%; }
+.car-entry .dl-start { margin-top: var(--sp5); }
+.car-model-link { margin: var(--sp3) 0 0; }
+.car-compact { display: grid; gap: var(--sp2); grid-template-columns: 1fr; margin-bottom: var(--sp4); }
+@media (min-width: 480px) { .car-compact { grid-template-columns: 2fr 1fr auto; align-items: end; } }
+.car-compact .dl-field-hint { font-size: var(--fs-meta); }
+.car-compact .dl-btn { min-height: 44px; }
+/* integrate (sp-ux): the 'don't know yet' link sits on its own row, so VIN, repair and Price it line up on their inputs */
+.car-compact .car-compact-unknown { grid-column: 1 / -1; justify-self: end; text-align: right; }
+@media (max-width: 479px) { .car-compact .car-compact-unknown { justify-self: start; text-align: left; } }
+.car-repair-outline input { outline: 2px solid var(--warn); outline-offset: 2px; border-radius: var(--r-ctl); }
+
+/* ---- the car title line ---- */
+.car-title { font-size: var(--fs-q); font-weight: 700; line-height: 1.3; margin: 0; }
+.car-summary { margin: var(--sp1) 0 var(--sp4); color: var(--ink2); }
+.car-summary .dl-link { margin-left: var(--sp2); }
+
+/* ---- the answer ---- */
+.car-answer { display: block; }
+.car-verdict-word { display: block; font-size: var(--fs-q); font-weight: 700; line-height: 1.3; letter-spacing: 0; }
+.car-live { margin: var(--sp3) 0 0; }
+.car-howsure { margin: var(--sp3) 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp1);
+  font-size: var(--fs-2); color: var(--ink2); }
+.car-repair-ask { margin-top: var(--sp4); display: grid; gap: var(--sp2); }
+.car-repair-ask .dl-numinput input { max-width: 200px; }
+.car-notes { display: grid; gap: var(--sp2); margin-top: var(--sp4); }
+.car-notes ul { margin: 0; padding-left: 1.1em; }
+.car-rows { margin-top: var(--sp5); }
+.car-settings { margin: var(--sp3) 0 0; font-size: var(--fs-2); color: var(--ink2); }
+.car-foot { margin-top: var(--sp6); display: grid; gap: var(--sp2); }
+.car-foot p { margin: 0; }
+.car-muted { color: var(--ink2); font-size: var(--fs-2); }
+
+/* ---- sheets ---- */
+.car-points { margin: var(--sp3) 0 0; padding-left: 1.1em; }
+.car-points li + li { margin-top: var(--sp1); }
+.car-path text { font-family: var(--font); font-variant-numeric: tabular-nums; }
+.car-policy { display: grid; gap: var(--sp3); }
+@media (min-width: 768px) { .car-policy { grid-template-columns: 1fr 1fr; } }
+.car-policy .dl-btn { justify-self: start; }
+.car-tts-head { font-weight: 600; }
+.car-facts-list { margin: var(--sp3) 0; }
+.car-fact { display: grid; grid-template-columns: 1fr; gap: 2px; padding: var(--sp2) 0; border-bottom: 1px solid var(--line); }
+@media (min-width: 560px) { .car-fact { grid-template-columns: minmax(120px, 1fr) 2fr; gap: var(--sp3); } }
+.car-fact dt { font-weight: 600; }
+.car-fact dd { margin: 0; display: flex; flex-direction: column; }
+.car-fact-src { color: var(--ink2); font-size: var(--fs-2); display: inline-flex; align-items: center; gap: var(--sp1); flex-wrap: wrap; }
+.car-correct { display: grid; gap: var(--sp3); margin-top: var(--sp3); }
+.car-correct-grid { display: grid; gap: var(--sp3); grid-template-columns: 1fr; }
+@media (min-width: 768px) { .car-correct-grid { grid-template-columns: 1fr 1fr; } }
+.car-correct .dl-field input { width: 100%; }
+.car-correct > .dl-btn { justify-self: start; }
+.car-h3 { font-size: var(--fs-body); font-weight: 600; margin: var(--sp4) 0 var(--sp2); }
+.car-compare .dl-table th .dl-infotip { vertical-align: middle; }
+.car-compare-table tr.car-chosen th, .car-compare-table tr.car-chosen td { background: var(--s1-softer); }
+.car-compare-table tr.car-unpriced td { color: var(--ink2); }
+.car-compare-table .car-why { font-size: var(--fs-2); }
+.car-unknown { margin-top: var(--sp4); }
+
+/* ---- D22: the Car page is the Full VIN report ---------------------------------------------- */
+.car-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp2, 8px) var(--sp4, 16px); margin: var(--sp2, 8px) 0 var(--sp4, 16px); }
+.car-report { display: grid; gap: var(--sp4, 16px); margin-top: var(--sp6, 32px); }
+.car-rp-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--sp3, 12px);
+  border-top: 1px solid var(--line); padding-top: var(--sp4, 16px); }
+.car-rp-title { font-family: var(--font-display, 'Barlow Condensed', sans-serif); font-weight: 600; font-size: 1.6rem; margin: 0; letter-spacing: .01em; }
+.car-rp-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 6px 0 0; color: var(--ink-soft); font-size: .875rem; }
+.car-rp-id { color: var(--ink-faint); }
+.car-rp-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.car-report .rp-doc--embedded { display: grid; gap: var(--sp4, 16px); }
+.rp-sec--inkit { border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; background: transparent !important; }
+.rp-print-block { display: none; }
+.car-paid { list-style: none; margin: 0; padding: 0; display: grid; }
+.car-paid-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.car-paid-row:last-child { border-bottom: 0; }
+.car-paid-row--off { color: var(--ink-faint); }
+.car-paid-main { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.car-paid-cost { text-align: right; white-space: nowrap; }
+.car-paid-why { grid-column: 1 / -1; font-size: .8125rem; color: var(--ink-soft); padding-left: 26px; }
+@media (max-width: 639px) {
+  .car-rp-bar { align-items: flex-start; }
+  .car-rp-title { font-size: 1.35rem; }
+}
+@media print {
+  .car-compact, .car-actions, .dl-tabs, .car-report .rp-bar { display: none !important; }
+  .rp-print-block { display: block; }
+  .car-report .dl-section { break-before: page; border: 0 !important; box-shadow: none !important; }
+}
+/* The report half breaks out of the narrow answer column so its tables fit (centred, 16 px gutter on phones). */
+.car-report { --car-rp-w: min(1040px, calc(100vw - 32px)); width: var(--car-rp-w); margin-left: calc(50% - var(--car-rp-w) / 2); }
+.car-rp-jump { display: flex; flex-wrap: wrap; gap: 8px; }
+.car-rp-chip { font: inherit; font-size: .8125rem; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line-strong, var(--line));
+  background: var(--card); color: var(--ink); cursor: pointer; }
+.car-rp-chip:hover { border-color: var(--brand); color: var(--brand-ink, var(--brand)); }
+.car-rp-chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.car-rp-chip--live::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--live); margin-right: 6px; vertical-align: middle; }
+.car-rp-fold > summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+@media print { .car-report { width: auto; margin-left: 0; } }
+/* fefix1: "Copy this link" when the browser lets the page copy nothing (plain http). */
+.car-rp-copybox { margin: 0 0 var(--sp3, 12px); max-width: 640px; }
+.car-rp-copybox input { width: 100%; font-family: var(--font-mono, monospace); }
+@media print { .car-page .dl-btn { display: none !important; } .rp-printfoot { position: static; } }
+/* The "don't know the repair cost" tick: a normal checkbox, left-aligned, not a stretched field. */
+.car-entry .car-checkbox { width: 22px; height: 22px; min-height: 0; padding: 0; margin: 4px 0; align-self: flex-start; accent-color: var(--brand); display: block; }
+
+/* ---- statistical mode (2026-10-26): the mode switch, the method line under each row, "Show the math" ---- */
+.car-mode { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp2) var(--sp3); margin: 0 0 var(--sp4);
+  padding: var(--sp3); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); }
+.car-mode-label { font-size: var(--fs-2); color: var(--ink2); font-weight: 600; }
+.car-mode-learn { font-size: var(--fs-2); }
+.car-mode-hint { flex-basis: 100%; margin: 0; font-size: var(--fs-2); color: var(--ink2); }
+.car-stat-by { display: block; margin-top: 2px; font-size: var(--fs-meta); color: var(--ink2); overflow-wrap: anywhere; }
+.car-stat-mode { margin: var(--sp3) 0 0; font-size: var(--fs-2); color: var(--ink2); }
+.car-stat-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line-strong, var(--line));
+  color: var(--ink); font-weight: 600; font-size: var(--fs-meta); }
+.car-formula { margin: var(--sp2) 0; padding: var(--sp2) var(--sp3); background: var(--bg); border: 1px solid var(--line);
+  border-radius: var(--r-ctl); font-family: var(--mono); font-size: var(--fs-meta); line-height: 1.5;
+  white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; color: var(--ink); }
+.car-formula code { font-family: inherit; }
+.car-math { display: grid; gap: var(--sp2); min-width: 0; }
+.car-math p { margin: 0; }
+.car-math-steps { margin: 0; padding-left: 0; list-style: none; display: grid; gap: var(--sp3); }
+.car-math-steps h4 { margin: 0 0 var(--sp1); font-size: var(--fs-body); }
+.car-math-steps p { margin: 0 0 var(--sp1); }
+.car-math-result { font-family: var(--mono); font-size: var(--fs-2); overflow-wrap: anywhere; }
+.car-math-table { width: 100%; border-collapse: collapse; font-size: var(--fs-2); }
+.car-math-table th, .car-math-table td { padding: 4px var(--sp2) 4px 0; border-bottom: 1px solid var(--line); text-align: left;
+  vertical-align: top; overflow-wrap: anywhere; }
+.car-math-table th[scope="row"] { font-weight: 500; }
+.car-math-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.car-math-total th, .car-math-total td { font-weight: 700; border-bottom: 0; }
+.car-math-note { color: var(--ink2); }
+.car-math-flags h4 { margin: var(--sp2) 0 var(--sp1); font-size: var(--fs-2); }
+.car-math-flags ul { margin: 0; padding-left: 1.1em; }
+.car-statmath { display: grid; gap: var(--sp4); min-width: 0; }
+.car-statmath section { display: grid; gap: var(--sp2); min-width: 0; }
+.car-math-in-sheet { margin: var(--sp3) 0; }
+@media print { .car-mode { display: none; } }

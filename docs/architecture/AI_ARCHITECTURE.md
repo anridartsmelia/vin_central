@@ -306,7 +306,7 @@ clause per rule.
 {
   "version": 4,
   "status": "active",                 // draft → active → archived; never edited in place
-  "activated_by": "anri.dartsmelia@caucasusauto.com",
+  "activated_by": "admin@example.com",
 
   "phase1": {
     "reject": [
@@ -609,8 +609,8 @@ does not get adopted.
 
 ## 15b. What is built today
 
-Shipped into the platform on 2026-09-07 — the sandbox prototype (`sandbox/vin_lab/`) is
-superseded and kept only as a reference. This is a slice of **M2 + M4 + M6** taken ahead of
+Shipped into the platform on 2026-09-07 — the sandbox prototype (`sandbox/vin_lab/`, no longer in the repository) is
+superseded. This is a slice of **M2 + M4 + M6** taken ahead of
 M0/M1: the rules live in the prompt rather than in a versioned ruleset, and the archive-derived
 doll criterion #3 is still uncomputable. Everything below is real code with a real cost.
 

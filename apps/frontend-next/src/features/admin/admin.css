@@ -1,0 +1,47 @@
+/* Admin + Ops frame (features/admin): brand tokens only (kit/tokens.css, Deep Field). */
+.adm-head { margin: 0 0 var(--sp5, 24px); }
+/* Inside the ported (.vc-legacy) admin screens: keep the kit header's look over vin-central's h1. */
+.vc-legacy .adm-head .dl-pagehead-title { font-family: var(--font-display); margin: 0; }
+.vc-legacy .adm-head .dl-tabs a { text-decoration: none; color: var(--ink-soft); }
+.vc-legacy .adm-head .dl-tabs a.on { color: var(--ink); }
+
+/* Switched off on this server: one look for every "not here" state. */
+.adm-off { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px dashed var(--line-strong, var(--line));
+  border-radius: var(--r, 8px); background: var(--bg); color: var(--ink-soft); font-size: 13px; }
+.adm-off b { color: var(--ink); font-weight: 600; }
+.adm-off-tag { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line);
+  color: var(--ink-faint); font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+/* Tables that become cards on a phone: put data-label on every cell (th[scope=row] is the card title). */
+@media (max-width: 640px) {
+  .adm-cards table, .adm-cards tbody, .adm-cards tr, .adm-cards td, .adm-cards th { display: block; width: auto; }
+  .adm-cards table { border: 0; min-width: 0 !important; }
+  .adm-cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .adm-cards tbody tr { border: 1px solid var(--line); border-radius: var(--r, 8px); background: var(--card); padding: 8px 12px;
+    margin: 0 0 10px; }
+  .adm-cards tbody td, .adm-cards tbody th { border: 0 !important; padding: 4px 0 !important; white-space: normal !important;
+    text-align: left !important; display: flex; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; }
+  .adm-cards tbody th[scope="row"], .adm-cards tbody td.adm-primary { display: block; font-weight: 600; font-size: 15px;
+    padding-bottom: 6px !important; border-bottom: 1px solid var(--line) !important; margin-bottom: 4px; }
+  .adm-cards tbody td[data-label]::before { content: attr(data-label); color: var(--ink-faint); font-size: 12px; font-weight: 500;
+    flex: 0 0 auto; max-width: 50%; }
+  .adm-cards tbody td[data-label=""]::before { content: none; }
+  .adm-cards tbody td.empty { display: block; text-align: center !important; }
+  .adm-cards .ops-scroll { overflow: visible; }
+  .vc-legacy .card.adm-cards { background: transparent; border: 0; box-shadow: none; overflow: visible; }
+}
+.vc-legacy .adm-head .dl-pagehead-title:lang(ka) { text-transform: none; }
+.adm-stats { margin: 0 0 var(--sp4, 16px); }
+
+/* fx-admin: the "not configured" note and a section heading with its button wrap on a phone instead of pushing the page
+   sideways (#/admin/discovery in Georgian was 400 px wide at 375). */
+.adm-off { flex-wrap: wrap; }
+.adm-off > span:last-child { flex: 1 1 16em; min-width: 0; }
+@media (max-width: 640px) {
+  .vc-legacy .adm-main .section-title { flex-wrap: wrap; gap: 8px; }
+  .vc-legacy .adm-main .section-title .btn { max-width: 100%; white-space: normal; }
+  .vc-legacy .adm-main .section-title > span.muted { font-size: 12px; }
+}
+.adm-tech { font-size: 12px; margin-top: 2px; }
+.adm-tech summary { cursor: pointer; }
+.adm-tech .mono { overflow-wrap: anywhere; }

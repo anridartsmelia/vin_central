@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.invalid/schemas/vin-answer.schema.json",
+  "title": "GET /api/m/vin/{vin}",
+  "description": "The Oracle's one-VIN answer, folded into /m/vin. Stage by stage and each stage visible, as before; new: meta (snapshot_set_id, dates, freshness), live_bid and validation inside verdict, and max_bid carrying the engine reference. Stages the Oracle already returned keep their shape (profile, match, forecasts, price_path, prices) and are typed loosely here on purpose.",
+  "type": "object",
+  "required": ["profile", "match", "forecasts", "price_path", "max_bid", "verdict", "meta"],
+  "additionalProperties": true,
+  "properties": {
+    "profile": {
+      "type": "object",
+      "required": ["vin", "found", "is_car"],
+      "properties": {
+        "vin": { "$ref": "common.schema.json#/$defs/vin" },
+        "found": { "type": "boolean" },
+        "is_car": { "type": "boolean" },
+        "make": { "type": ["string", "null"] },
+        "model": { "type": ["string", "null"] },
+        "year": { "type": ["integer", "null"] },
+        "mileage_km": { "type": ["number", "null"] },
+        "damage": { "type": ["string", "null"] },
+        "sources_seen": { "type": "array", "items": { "type": "string" } },
+        "fields": { "type": "object", "description": "Per field: value, chosen source, disputed flag, every claim. Each claim also carries observed_at once v_vehicle_profile_v1 exists (P1.2)." }
+      }
+    },
+    "asof": { "$ref": "common.schema.json#/$defs/isoDate", "description": "Legacy name for meta.data_as_of. Kept for one release." },
+    "snapshot": { "type": ["string", "null"], "description": "Legacy; equals meta.snapshot." },
+    "match": { "type": "object" },
+    "forecasts": { "type": "object" },
+    "price_path": { "type": "object" },
+    "max_bid": {
+      "type": "object",
+      "required": ["ok"],
+      "properties": {
+        "ok": { "type": "boolean" },
+        "data": { "$ref": "max-bid.schema.json" },
+        "reason": { "type": ["string", "null"] }
+      }
+    },
+    "verdict": { "$ref": "verdict.schema.json" },
+    "prices": { "type": "object", "description": "The library's own answer for the car, untouched (resale, new and auction targets, deal, price_engine, caveats). Present when pricing finished." },
+    "deal_validation": { "$ref": "max-bid.schema.json#/$defs/validation", "description": "Validation of the deal block inside prices (expected profit, chance of profit, expected auction price, bid floor). The deal rests on the resale target AND the auction target, so it is not_validated while the auction target has no valid test. The headline max bid and the verdict do not rest on the auction target and carry their own validation (rests_on resale only)." },
+    "meta": { "$ref": "meta.schema.json" }
+  }
+}

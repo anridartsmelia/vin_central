@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { PaidOffGuard } from './common/demo-paid-off';
 
 import { ENTITIES } from './entities';
 
@@ -20,19 +21,40 @@ import { MyautoModule } from './myauto/myauto.module';
 import { GatheringModule } from './gathering/gathering.module';
 import { AdminModule } from './admin/admin.module';
 import { WorkersModule } from './workers/workers.module';
-import { HealthController } from './health/health.controller';
 import { SettingsModule } from './settings/settings.module';
 import { DiscoveryModule } from './discovery/discovery.module';
 import { StorageModule } from './storage/storage.module';
 import { CommonModule } from './common/common.module';
 import { AiModule } from './ai/ai.module';
+import { DealersModule } from './dealers/dealers.module';
 import { ScheduleModule } from '@nestjs/schedule';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { JwtAuthGuard, RolesGuard } from './auth/guards';
+import { CsrfGuard } from './auth/csrf.guard';
+import { ServiceTokenModule } from './auth/service-token.guard';
+import { PlatformExceptionFilter } from './common/exception.filter';
+import { GatewayRateLimitGuard, THROTTLER_OPTIONS } from './common/rate-limit';
+import { webStaticImports } from './common/web-static';
+// Platform modules
+import { PlatformDbModule } from './platform-db/platform-db.module';   // migrations (DB_MIGRATE) and the ops.contract check at boot
+import { AuditModule } from './audit/audit.module';                    // ops.audit_log writer (global interceptor)
+import { OpsModule } from './ops/ops.module';                          // GET /api/ops/overview
+import { HealthModule } from './health/health.module';                 // /api/health/*, /metrics, request log (replaces the old HealthController)
+import { GatewayModule } from './gateway/gateway.module';              // /api/m/** to the Python app (or the old services)
+import { SchedulerModule } from './scheduler/scheduler.module';        // leader lock, pipelines, retention, AI sweep
+import { ReportsModule } from './reports/reports.module';              // the VIN report (/api/reports, ops.vin_report)
+import { AssistantModule } from './assistant/assistant.module';        // the chat assistant (/api/assistant, ops.assistant_*)
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     ScheduleModule.forRoot(),
+    // 120 requests per minute per user on /api/m (the gateway); every other route is skipped by the limiter.
+    ThrottlerModule.forRoot(THROTTLER_OPTIONS),
+    // Scoped, hashed service tokens (ops.service_client); global, used by ServiceAuth routes.
+    ServiceTokenModule,
+    // SERVE_WEB_DIR: the built web app with an SPA fallback outside /api; nothing when unset.
+    ...webStaticImports(),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
@@ -67,13 +89,31 @@ import { JwtAuthGuard, RolesGuard } from './auth/guards';
     StorageModule,
     CommonModule,
     AiModule,
+    DealersModule,
+    // ---- Platform modules. The guard order below does not depend on their order here.
+    PlatformDbModule,
+    AuditModule,
+    OpsModule,
+    HealthModule,
+    GatewayModule,
+    SchedulerModule,
+    ReportsModule,
+    AssistantModule,
   ],
-  controllers: [HealthController],
   providers: [
-    // Every route requires a valid JWT unless marked @Public().
+    // One error body for every route (docs/contracts/error-and-states.md section 1).
+    { provide: APP_FILTER, useClass: PlatformExceptionFilter },
+    // Guard order is the order of this list; do not reorder.
+    // 1. A state-changing request authenticated by the session cookie must carry X-VC-Csrf.
+    { provide: APP_GUARD, useClass: CsrfGuard },
+    // 2. Every route requires a valid JWT (Bearer or session cookie) unless marked @Public().
     { provide: APP_GUARD, useClass: JwtAuthGuard },
-    // Role checks + "DELETE is superadmin-only" everywhere.
+    // 3. Role checks + "DELETE is superadmin-only" everywhere.
     { provide: APP_GUARD, useClass: RolesGuard },
+    // 4. 120 per minute per user on /api/m (after the JWT guard, so the key is the user).
+    { provide: APP_GUARD, useClass: GatewayRateLimitGuard },
+    // 5. DEMO_PAID_OFF=true: scraping and unkeyed paid routes answer 503 provider_not_configured, only to a caller who passed 1-3.
+    { provide: APP_GUARD, useClass: PaidOffGuard },
   ],
 })
 export class AppModule {}

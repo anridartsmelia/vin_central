@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.invalid/schemas/meta.schema.json",
+  "title": "Answer meta (the body form of the answer headers)",
+  "description": "Carried in the body of every number-bearing response from NEW code (the /m/vin router, /m/ops, precomputed readers, and every /m/lab route after P3.1). Responses that are passed through unchanged from the library carry the same facts in the X-* headers instead (see answer-contract.md section 2).",
+  "type": "object",
+  "required": ["contract", "currency", "snapshot_set_id", "snapshot", "as_of", "data_as_of", "served_from", "freshness"],
+  "additionalProperties": false,
+  "properties": {
+    "contract": { "const": "answer/v1" },
+    "currency": { "const": "USD" },
+    "snapshot_set_id": {
+      "type": ["integer", "null"],
+      "minimum": 1,
+      "description": "models.snapshot_set.id the numbers were computed on. null only while served_from is legacy_upstream (the day-1 gateway pointing at the old services)."
+    },
+    "snapshot": { "type": ["string", "null"], "description": "The derived snapshot name, for example 2026-10-11T09-07Z." },
+    "as_of": { "$ref": "common.schema.json#/$defs/isoDate", "description": "The date the price is for. The as_of parameter echoed, or the route's documented default." },
+    "data_as_of": { "oneOf": [{ "$ref": "common.schema.json#/$defs/isoDate" }, { "type": "null" }], "description": "Last day of sales data behind the numbers (the old Oracle field asof)." },
+    "data_dates": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sales_through": { "oneOf": [{ "$ref": "common.schema.json#/$defs/isoDate" }, { "type": "null" }] },
+        "central_as_of": { "oneOf": [{ "$ref": "common.schema.json#/$defs/isoDate" }, { "type": "null" }] },
+        "copart_import": { "oneOf": [{ "$ref": "common.schema.json#/$defs/isoDate" }, { "type": "null" }] },
+        "iaai_import": { "oneOf": [{ "$ref": "common.schema.json#/$defs/isoDate" }, { "type": "null" }] },
+        "myauto_import": { "oneOf": [{ "$ref": "common.schema.json#/$defs/isoDate" }, { "type": "null" }] }
+      }
+    },
+    "freshness": {
+      "type": "object",
+      "required": ["status", "age_days"],
+      "additionalProperties": false,
+      "properties": {
+        "status": { "enum": ["fresh", "aging", "stale", "unknown"] },
+        "age_days": { "type": ["integer", "null"], "minimum": 0, "description": "as_of minus data_as_of, in whole days." }
+      }
+    },
+    "computed_at": { "$ref": "common.schema.json#/$defs/isoDateTime" },
+    "served_from": { "enum": ["computed", "cache", "precomputed", "legacy_upstream"] },
+    "rid": { "$ref": "common.schema.json#/$defs/requestId" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "served_from": { "not": { "const": "legacy_upstream" } } }, "required": ["served_from"] },
+      "then": { "properties": { "snapshot_set_id": { "type": "integer" } } }
+    }
+  ]
+}

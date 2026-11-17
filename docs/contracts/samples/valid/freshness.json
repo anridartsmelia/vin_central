@@ -1,0 +1,22 @@
+{
+  "meta": {
+    "contract": "answer/v1",
+    "currency": "USD",
+    "snapshot_set_id": 1,
+    "snapshot": "2026-10-11T09-07Z",
+    "as_of": "2026-10-20",
+    "data_as_of": "2026-09-30",
+    "freshness": { "status": "stale", "age_days": 20 },
+    "served_from": "computed"
+  },
+  "sources": [
+    { "source": "sales", "as_of": "2026-09-30", "age_days": 20, "status": "stale" },
+    { "source": "central", "as_of": "2026-10-19", "age_days": 1, "status": "fresh" },
+    { "source": "copart", "as_of": "2026-09-07", "age_days": 43, "status": "stale" },
+    { "source": "iaai", "as_of": "2026-07-26", "age_days": 86, "status": "stale" },
+    { "source": "myauto", "as_of": "2026-09-02", "age_days": 48, "status": "stale" },
+    { "source": "serving_snapshot", "as_of": "2026-10-11", "age_days": 9, "status": "stale" }
+  ],
+  "upcoming_lots": 0,
+  "banner": { "level": "warn", "code": "data_stale" }
+}

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "note": "The golden assertions of the promote gate (docs/architecture/PLATFORM-UNIFIED.md, section 5 'Files, snapshots and the model registry'). Changing a number here changes what may be promoted: that is a decision for the economics owner, not a code change. The ten other numbers of the engine's golden Camry and the 16 snapshot assertions are read from the library's golden/ directory (price_assertions.json, snapshot_assertions.json).",
+  "engine_golden_camry": {
+    "s3_rounded_dollars": 6437
+  },
+  "lab_price": {
+    "route": "/api/price?unit=TOYOTA%20Camry%20%5BXV50%5D&year=2015&mileage=120000&asof={SNAP}&lang=en",
+    "field": "chain.central",
+    "expected": 6762,
+    "tolerance": 0
+  },
+  "champions": {
+    "resale": "blend",
+    "new": "blend_hedonic_gbm",
+    "auction": "gbm_noretail"
+  },
+  "policy_pick": "mixture_equal",
+  "estimate": {
+    "route": "/api/vinprice/estimate?make=TOYOTA&model=Camry&year=2015&mileage_km=120000&as_of={ASOF}&lang=en",
+    "as_of": "2026-10-20",
+    "note": "the same Camry through the VIN estimate route, with the explicit as_of of the P0.7 baseline: it loads the champion fit pickles (the evidence that the library serves from registry-listed files) and must call the same champions. Its numbers are not asserted here."
+  },
+  "snapshot_assertions": {
+    "count": 16
+  }
+}

@@ -1,0 +1,19 @@
+-- deploy/db/bootstrap/stage/rollback-phase1-fixes.sql   (STAGE ONLY; deliberately contains NO statements)
+--
+-- The Phase 1 review fixes added to the stage database: ops/0008 to 0010 and models/0005 and 0006 (new columns, replaced functions and
+-- view, triggers, revoked privileges, contract versions ops=2 and models=2), the role settings of roles.sql and the TEMPORARY revoke of
+-- schemas.sql. They REPLACE function bodies and a view, so a hand-written reversal would be an untested pile of CREATE OR REPLACE and
+-- DROP statements. The supported rollback is the dump taken before the fixes were applied:
+--
+--     ~/platform/rollback/PHASE1-FIXES.stage-pre.<stamp>.dump        (mode 600; sanitised stage data; host only; delete under D14)
+--
+-- Restore it into a rebuilt stage database:
+--     ~/platform/tools/stage/pg-stage.sh restore --rebuild            (drops ONLY vin_central_stage on the stage cluster)
+--     pg_restore ... -d vin_central_stage <the dump>                   (as the stage superuser; the dump holds roles' grants and the registry rows)
+-- or take the file-by-file route: remove ops/0008-0010 and models/0005-0006 from the release, drop the schemas ops and models and re-run
+-- the bootstrap and the runner of the previous release (the job queue and registry rows are then lost; the registry is re-created by
+-- `python -m platform_models.registry adopt` and `promote`).
+-- Tested once by hand on 2026-10-20 (host script ~/platform/scratch/fix1/restore-test.sh): pg_restore of the dump into a throwaway database
+-- on the stage cluster exited 0, the 30 legacy tables had the same row and content hashes as the stage database, the ledger held the 25 rows of the
+-- pre-fix state (stage now has 30), and the database was dropped again. It is not part of a CI script.
+SELECT 'rollback-phase1-fixes.sql holds no statements: see the comments in this file' AS note;

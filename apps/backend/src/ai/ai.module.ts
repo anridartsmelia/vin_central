@@ -18,6 +18,7 @@ import { SettingsModule } from '../settings/settings.module';
 import { CarfaxModule } from '../carfax/carfax.module';
 import { AiController } from './ai.controller';
 import { AiAssessmentService } from './assessment.service';
+import { AssessmentRecoveryService } from './assessment-recovery.service';
 import { AiFeedbackService } from './feedback.service';
 import { AiReadinessService } from './readiness.service';
 import { AiTranslationService } from './translation.service';
@@ -38,6 +39,7 @@ import { AiProfileService } from './profile.service';
   ],
   providers: [
     AiAssessmentService,
+    AssessmentRecoveryService,
     AiProfileService,
     ClaudeService,
     AiMediaService,
@@ -46,6 +48,6 @@ import { AiProfileService } from './profile.service';
     AiReadinessService,
   ],
   controllers: [AiController],
-  exports: [AiAssessmentService, AiTranslationService],
+  exports: [AiAssessmentService, AiTranslationService, AssessmentRecoveryService],
 })
 export class AiModule {}

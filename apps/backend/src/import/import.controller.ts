@@ -1,7 +1,10 @@
 import { BadRequestException, Controller, Param, Post } from '@nestjs/common';
 import { ImportService } from './import.service';
+import { Roles } from '../auth/decorators';
 
+/** Admin and above (docs/contracts/access-matrix.md import.source): an expert runs no import. */
 @Controller('import')
+@Roles('superadmin', 'admin')
 export class ImportController {
   constructor(private readonly importer: ImportService) {}
 

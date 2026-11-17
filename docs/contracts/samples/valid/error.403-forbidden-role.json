@@ -1,0 +1,1 @@
+{ "statusCode": 403, "error": "Forbidden", "message": "Requires role: superadmin or admin. You are expert.", "code": "forbidden_role", "rid": "7b1f6c2e-4d0a-4c55-9a38-0f3d2b8e1a64", "params": { "required": ["superadmin", "admin"], "actual": "expert" } }

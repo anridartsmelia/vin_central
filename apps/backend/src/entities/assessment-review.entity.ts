@@ -58,7 +58,7 @@ export class AssessmentReview {
 
   /**
    * The reviewer's own call, when it differs from the model's. This is the
-   * single most valuable column in the schema for Phase 2 and the cheapest to
+   * single most valuable column in the schema for the improvement step and the cheapest to
    * fill: it is the only place a human states the answer rather than grading
    * one.
    */

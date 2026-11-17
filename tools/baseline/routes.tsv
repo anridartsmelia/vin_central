@@ -1,0 +1,41 @@
+# P0.7 route table: the 31 Demand Lab routes with FIXED arguments, plus a few extra variants.
+# columns (TAB separated): id, det (yes = must hash identically on a second capture), class, path+query
+# class: read | warm (heavy or writes a live cache; pre-warmed once) | paid (calls a language model if a key is configured; never called unless
+#        the live /api/health says narrator.available is false)
+# placeholders: {SNAP} = the snapshot's own as-of (/api/meta asof; what the legacy routes default to), {ASOF} = the explicit baseline as_of for /api/vinprice*
+# Camry = TOYOTA Camry [XV50]
+health	yes	read	/api/health
+meta	yes	read	/api/meta
+models	yes	read	/api/models
+models_cards	yes	warm	/api/models?cards=true
+models_card	yes	read	/api/models/resale.blend?live=true
+models_card_grid	yes	warm	/api/models/price.engine?live=true
+glossary	yes	read	/api/glossary
+series	yes	read	/api/series?grain=market&key=all
+replay	yes	read	/api/replay?origin=2026-03-01&grain=market&key=all&supply=actual&approach=mixture_equal&history=12
+ai_evidence	yes	warm	/api/ai/evidence?grain=unit
+leaderboard	yes	read	/api/leaderboard?grain=market&supply=actual&since=2024-01-01
+horizon	yes	read	/api/horizon?grain=market&supply=actual&since=2024-01-01
+regime	yes	read	/api/regime
+targets	yes	read	/api/targets
+price_units	yes	read	/api/price/units?min_sales=80
+price	yes	read	/api/price?unit=TOYOTA%20Camry%20%5BXV50%5D&year=2015&mileage=120000&asof={SNAP}&lang=en
+explain	yes	read	/api/explain?origin=2026-03-01&grain=market&key=all&lang=en&supply=actual&approach=mixture_equal
+duration	yes	read	/api/duration?unit=TOYOTA%20Camry%20%5BXV50%5D&tenure=0&asof={SNAP}
+maxbid	yes	read	/api/maxbid?unit=TOYOTA%20Camry%20%5BXV50%5D&year=2015&mileage=120000&repair=1500&lang=en&asof={SNAP}
+analyst_break	yes	paid	/api/analyst/break?series=funnel_rate&when=2022-10-01
+narrate	yes	paid	/api/narrate?origin=2026-03-01&grain=market&key=all&supply=actual&approach=mixture_equal
+gauge	yes	read	/api/gauge?unit=TOYOTA%20Camry%20%5BXV50%5D&asof={SNAP}&lang=en
+pressure	yes	read	/api/pressure?unit=TOYOTA%20Camry%20%5BXV50%5D&asof={SNAP}&lang=en
+events	yes	read	/api/events?unit=TOYOTA%20Camry%20%5BXV50%5D&year=2015&asof={SNAP}
+emerging	yes	read	/api/emerging?asof={SNAP}&setting=balanced&include_all=false&lang=en
+emerging_matrix	yes	read	/api/emerging/matrix?asof={SNAP}
+forward	yes	read	/api/forward?grain=market&key=all&anchor=true
+policy	yes	read	/api/policy
+pricetime	yes	read	/api/pricetime?unit=TOYOTA%20Camry%20%5BXV50%5D&year=2015&mileage=120000
+vinprice	yes	read	/api/vinprice?vin=4T1BF1FK2EU336816&as_of={ASOF}&lang=en
+vinprice_estimate	yes	read	/api/vinprice/estimate?make=TOYOTA&model=Camry&year=2015&mileage_km=120000&as_of={ASOF}&lang=en
+vinprice_leaderboard	yes	read	/api/vinprice/leaderboard?target=resale
+vinprice_leaderboard_new	yes	read	/api/vinprice/leaderboard?target=new
+vinprice_leaderboard_auction	yes	read	/api/vinprice/leaderboard?target=auction
+vinprice_meta	yes	read	/api/vinprice/meta

@@ -151,7 +151,7 @@ export class AiController {
   }
 
   /**
-   * GET /api/ai/feedback/export — flat rows for a Phase 2 pass.
+   * GET /api/ai/feedback/export — flat rows for the improvement step.
    * Comments come out verbatim, Georgian included: the reviewer's own words are
    * the evidence, and a paraphrase would be the thing we then acted on.
    */

@@ -51,6 +51,7 @@ export class MyautoController {
 
   /** POST /api/myauto/collect — enqueue a worker job for listings we don't have yet. */
   @Post('collect')
+  @Roles('superadmin', 'admin')
   collect(@Body() body: { maxPages?: number }, @CurrentUser() user: AuthUser) {
     return this.myauto.collectNew(Math.min(Number(body?.maxPages) || 40, 4000), user?.email);
   }

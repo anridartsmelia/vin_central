@@ -1,0 +1,82 @@
+/*
+ * Signals (#/signals) and its sheets. WP6; spec 4.14, 7.
+ * Built on shared/tokens.css + kit.css (dl-*). 375px first; no fixed widths on labels;
+ * nothing under 12px; Georgian wraps (budget 1.5x the English width).
+ */
+
+.sig-page { --sig-gap: var(--sp5); }
+.sig-page > section { margin-top: var(--sig-gap); }
+.sig-page > h1 + section { margin-top: 0; }
+
+/* 1. Read this first */
+.sig-premise .dl-warnbox-body p { margin: 0 0 var(--sp1); }
+.sig-premise-link { display: inline-flex; align-items: center; gap: var(--sp1); }
+
+/* 2. Show / Kind: label over field at every width; side by side when there is room */
+.sig-tools { display: grid; grid-template-columns: 1fr; gap: var(--sp3); }
+@media (min-width: 620px) {
+  .sig-tools { grid-template-columns: 1fr 1fr; align-items: start; }
+}
+.sig-tools select { width: 100%; max-width: 100%; }
+
+/* 3. Worth a look */
+.sig-list h2 { font-size: var(--fs-q); line-height: 1.3; margin: 0 0 var(--sp1); }
+.sig-list-head { margin: 0 0 var(--sp2); color: var(--ink2); font-size: var(--fs-2);
+  font-variant-numeric: tabular-nums; }
+.sig-busy .sig-rows, .sig-busy .sig-empty { opacity: .55; transition: opacity 120ms; }
+@media (prefers-reduced-motion: reduce) { .sig-busy .sig-rows, .sig-busy .sig-empty { transition: none; } }
+.sig-updating { color: var(--ink2); font-size: var(--fs-2); margin: var(--sp2) 0 0; }
+.sig-rows { border-top: 1px solid var(--line); }
+.sig-row-line { display: block; overflow-wrap: anywhere; }
+.sig-empty { padding: var(--sp3) 0; }
+.sig-empty p { margin: 0 0 var(--sp2); }
+.sig-empty-title { font-weight: 600; }
+
+/* 4. more */
+.sig-more .dl-fold { margin-bottom: var(--sp2); }
+.sig-note { color: var(--ink2); font-size: var(--fs-2); }
+.sig-tour-link { margin-top: var(--sp3); }
+
+/* ---- sheet figures ---- */
+.sig-figure { margin: var(--sp3) 0; }
+.sig-kind { margin: 0 0 var(--sp3); }
+.sig-kind-hint { color: var(--ink2); font-size: var(--fs-2); }
+.sig-speed { margin: 0 0 var(--sp3); }
+.sig-speed-cap { color: var(--ink2); font-size: var(--fs-2); margin-top: var(--sp1); }
+
+.sig-stage-list { list-style: none; margin: 0; padding: 0; display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp2); }
+.sig-stage { display: flex; align-items: flex-start; gap: var(--sp2); padding: var(--sp2);
+  border: 1px solid var(--line); border-radius: var(--r-ctl); font-size: var(--fs-2);
+  color: var(--ink2); min-width: 0; }
+.sig-stage-label { overflow-wrap: anywhere; }
+.sig-stage-dot { flex: 0 0 auto; width: 10px; height: 10px; margin-top: 5px; border-radius: 50%;
+  border: 2px solid var(--line-strong); background: transparent; }
+.sig-stage.past .sig-stage-dot { background: var(--line-strong); }
+.sig-stage.on { border-color: var(--s3); color: var(--ink); font-weight: 600; }
+.sig-stage.on .sig-stage-dot { border-color: var(--s3); background: var(--s3); }
+.sig-stage-hint { margin: var(--sp2) 0 0; color: var(--ink2); font-size: var(--fs-2); }
+@media (max-width: 400px) {
+  .sig-stage-list { grid-template-columns: 1fr; }
+}
+
+.sig-why { margin-top: var(--sp3); }
+.sig-why-head { font-weight: 600; margin: 0 0 var(--sp1); }
+.sig-why ul { margin: 0; padding-left: 1.2em; }
+
+.sig-regime-figure .detector-strip + .detector-strip { margin-top: var(--sp5); }
+
+/* ---- the nine combinations ---- */
+.sig-grid-table td { vertical-align: top; }
+.sig-grid-table td b { display: block; font-variant-numeric: tabular-nums; }
+.sig-grid-noise, .sig-grid-none { display: block; color: var(--ink2); font-size: var(--fs-2); }
+.sig-grid-unit { display: inline-block; margin: var(--sp1) var(--sp1) 0 0; padding: 0 var(--sp2);
+  border-radius: 999px; background: var(--s1-soft); font-size: var(--fs-meta); }
+/* A cell with a flag gets a heavier border AND its count in bold: never colour alone. */
+.sig-grid-table td.sig-grid-hit { box-shadow: inset 3px 0 0 var(--s3); }
+
+/* ---- detector strips (ui/DetectorStrip) ---- */
+.detector-strip { min-width: 0; }
+.detector-svg { display: block; overflow: visible; }
+
+.sig-record p, .sig-read p { margin: 0 0 var(--sp3); }

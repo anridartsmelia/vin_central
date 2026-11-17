@@ -41,3 +41,6 @@ VIN_Intelligence_Architecture_Whiteboard.html
 # ---- AI sandbox (venv + generated reports) ----
 sandbox/**/.venv/
 sandbox/**/out/
+
+# per-person host settings for the laptop tools (tools/host.env.example is committed)
+tools/host.env

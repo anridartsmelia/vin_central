@@ -1,0 +1,8 @@
+/* fefix1 (not generated; vc.css is): the drawer as the body of a page (the Facts page), and no focus ring drawn
+   around the whole dialog when it takes focus on opening (its controls still show theirs). */
+.vc-legacy .drawer:focus { outline: none; }
+.vc-legacy .drawer.drawer--inline {
+  position: static; top: auto; right: auto; height: auto; width: auto; z-index: auto; animation: none;
+  margin-top: 16px; border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow-sm); overflow: hidden;
+}
+.vc-legacy .drawer.drawer--inline .drawer-body { overflow: visible; }

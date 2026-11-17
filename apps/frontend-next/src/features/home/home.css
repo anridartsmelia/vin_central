@@ -1,0 +1,106 @@
+/* Home and About (features/home): brand tokens only (kit/tokens.css, Deep Field). */
+.home-page h1 { font-family: var(--font-display); }
+.home-role, .home-meta { color: var(--ink-faint); font-size: var(--fs-2); margin: calc(-1 * var(--sp3)) 0 var(--sp4); }
+.home-meta { margin: var(--sp2) 0; }
+.home-lede { color: var(--ink-soft); max-width: 70ch; }
+.home-h2 { font-size: 18px; margin: var(--sp6) 0 var(--sp3); }
+
+.home-fresh { border: 1px solid var(--line); border-left-width: 4px; border-radius: var(--r); padding: 12px 14px; background: var(--card);
+  margin: 0 0 var(--sp5); }
+.home-fresh p { margin: 6px 0 0; color: var(--ink-soft); font-size: var(--fs-2); }
+.home-fresh-main { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.home-fresh-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-faint); flex: none; }
+.home-fresh-age { font-family: var(--font-mono); font-size: 13px; padding: 1px 8px; border-radius: 999px; background: var(--bg); }
+.home-fresh--fresh { border-left-color: var(--good); } .home-fresh--fresh .home-fresh-dot { background: var(--good); }
+.home-fresh--aging { border-left-color: var(--warn); background: var(--warn-wash); } .home-fresh--aging .home-fresh-dot { background: var(--warn); }
+.home-fresh--stale, .home-fresh--bad { border-left-color: var(--bad); background: var(--bad-wash); }
+.home-fresh--stale .home-fresh-dot { background: var(--bad); }
+.home-fresh--off { color: var(--ink-faint); }
+
+.home-main { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--sp4); align-items: center; text-decoration: none; color: var(--ink);
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--sp5); box-shadow: var(--shadow-md);
+  border-top: 4px solid var(--brand); }
+.home-main:hover { border-color: var(--brand); }
+.home-main:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.home-main-kicker { grid-column: 1; font-size: var(--fs-meta); text-transform: uppercase; letter-spacing: 0.08em; color: var(--brand-ink); font-weight: 600; }
+.home-main-title { grid-column: 1; font-family: var(--font-display); font-size: 34px; line-height: 1.1; font-weight: 600; }
+.home-main-text { grid-column: 1; color: var(--ink-soft); }
+.home-main-go { grid-column: 2; grid-row: 1 / span 3; font-size: 32px; color: var(--brand); }
+
+.home-tiles { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--sp3); }
+.home-tile { display: flex; flex-direction: column; gap: 4px; height: 100%; box-sizing: border-box; padding: 14px 16px; border-radius: var(--r);
+  border: 1px solid var(--line); background: var(--card); color: var(--ink); text-decoration: none; box-shadow: var(--shadow-sm); }
+.home-tile:hover { border-color: var(--brand); }
+.home-tile:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.home-tile-title { font-weight: 600; font-size: 17px; }
+.home-tile-text { color: var(--ink-soft); font-size: var(--fs-2); }
+
+.home-list { padding-left: 1.2em; margin: 0; display: grid; gap: 8px; max-width: 72ch; }
+.home-list--on li::marker { color: var(--good); }
+.home-list--off li::marker { color: var(--ink-faint); }
+
+.home-checks { border-collapse: collapse; font-size: var(--fs-2); width: auto; }
+.home-checks th { white-space: nowrap; padding-right: var(--sp6); font-size: var(--fs-2); }
+.home-checks th, .home-checks td { text-align: left; padding: 6px 14px 6px 0; border-bottom: 1px solid var(--line); font-weight: 400; }
+.home-checks th { color: var(--ink-soft); }
+.home-chip { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+.home-chip--on { color: var(--good); background: var(--good-wash); }
+.home-chip--off { color: var(--ink-soft); background: var(--bg); border: 1px solid var(--line); }
+.home-chip--unknown { color: var(--ink-faint); background: var(--bg); }
+
+@media (max-width: 520px) {
+  /* sp-final: long Georgian labels pushed the About checks table to 468 px at 375; let them wrap. */
+  .home-checks th { white-space: normal; padding-right: var(--sp3); }
+  .home-main { padding: var(--sp4); }
+  .home-main-title { font-size: 28px; }
+}
+
+/* ---- #/home landing (UX refactor 2026-10-21): VIN box, recent reports, data ---- */
+.home-vin { background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--brand); border-radius: var(--r-lg);
+  box-shadow: var(--shadow-md); padding: var(--sp5); margin: 0 0 var(--sp5); }
+.home-vin-kicker { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 28px; line-height: 1.1; letter-spacing: .02em; }
+.home-vin-kicker:not(:lang(ka)) { text-transform: uppercase; }
+.home-vin-text { margin: var(--sp2) 0 var(--sp4); color: var(--ink-soft); max-width: 70ch; }
+.home-vin-row { display: grid; gap: var(--sp3); grid-template-columns: 1fr; align-items: end; }
+@media (min-width: 760px) { .home-vin-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; } }
+.home-vin-field { display: grid; gap: 4px; font-size: var(--fs-2); color: var(--ink-soft); min-width: 0; }
+.home-vin-field input { min-height: 48px; padding: 0 var(--sp3); border: 1px solid var(--line-strong); border-radius: var(--r-ctl);
+  background: var(--bg); color: var(--ink); font: 500 18px/1 var(--font-mono); letter-spacing: .04em; width: 100%; box-sizing: border-box; }
+.home-vin-field--small input { font-size: 16px; letter-spacing: 0; }
+.home-vin-field input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.home-vin-field input[aria-invalid] { border-color: var(--bad); }
+.home-vin-go { min-height: 48px; }
+.home-vin-err { margin: var(--sp2) 0 0; color: var(--bad); font-size: var(--fs-2); }
+/* The repair field is hidden (REPAIR_INPUT=false): the VIN takes the row, the button keeps its own width. */
+@media (min-width: 760px) { .home-vin-row.home-vin-row--vin-only { grid-template-columns: minmax(0, 1fr) auto; } }
+.home-vin-examples { margin-top: var(--sp4); display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp2) var(--sp3); }
+.home-vin-examples-label { font-size: var(--fs-2); color: var(--ink-soft); }
+.home-vin-examples ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp2); min-width: 0; }
+.home-vin-chip { display: inline-flex; align-items: baseline; gap: 8px; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line-strong);
+  border-radius: 999px; color: var(--ink); text-decoration: none; font-size: var(--fs-2); background: var(--bg); max-width: 100%; }
+.home-vin-chip .dl-mono { font-size: 12px; color: var(--ink-soft); letter-spacing: .02em; }
+.home-vin-chip:hover { border-color: var(--brand); color: var(--brand-ink); }
+.home-vin-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 480px) { .home-vin-examples ul { width: 100%; gap: 6px; } .home-vin-examples li { flex: 1 1 100%; }
+  .home-vin-chip { width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 0 8px; min-height: 44px; border-radius: var(--r-ctl); } }
+
+.home-grid { display: grid; gap: var(--sp4); grid-template-columns: 1fr; }
+@media (min-width: 1024px) { .home-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } }
+.home-grid .home-fresh { margin: 0; }
+.home-reports { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp2); }
+.home-report { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px var(--sp3); align-items: center;
+  min-height: 52px; padding: var(--sp2) var(--sp3); border: 1px solid var(--line); border-radius: var(--r); color: var(--ink); text-decoration: none; }
+.home-report:hover { border-color: var(--brand); }
+.home-report:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.home-report-vin { font-size: var(--fs-2); color: var(--ink); overflow-wrap: anywhere; }
+.home-report-status { font-size: var(--fs-meta); font-weight: 600; padding: 1px var(--sp2); border-radius: 999px; background: var(--bg); color: var(--ink-soft); }
+.home-report-status--done { color: var(--good); background: var(--good-wash); }
+.home-report-status--partial { color: var(--warn); background: var(--warn-wash); }
+.home-report-status--failed { color: var(--bad); background: var(--bad-wash); }
+.home-report-status--running, .home-report-status--queued { color: var(--live); background: var(--live-wash); }
+.home-report-date { grid-column: 1 / span 2; font-size: var(--fs-meta); color: var(--ink-faint); }
+.home-report > .dl-icon { grid-column: 3; grid-row: 1 / span 2; color: var(--ink-faint); }
+@media (max-width: 639px) {
+  .home-vin { padding: var(--sp4); }
+  .home-vin-kicker { font-size: 24px; }
+}

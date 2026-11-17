@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.invalid/schemas/route-policy.schema.json",
+  "title": "Route policy (draft): the source of the gateway table and the access matrix",
+  "type": "object",
+  "required": ["version", "status", "role_sets", "defaults", "gateway", "not_exposed", "native"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "type": "integer", "const": 1 },
+    "status": { "const": "draft" },
+    "description": { "type": "string" },
+    "role_sets": {
+      "type": "object",
+      "required": ["all", "admin_up", "superadmin"],
+      "additionalProperties": false,
+      "properties": {
+        "all": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/role" }, "uniqueItems": true },
+        "admin_up": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/role" }, "uniqueItems": true },
+        "superadmin": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/role" }, "uniqueItems": true }
+      }
+    },
+    "defaults": {
+      "type": "object",
+      "required": ["classes", "per_user_in_flight", "per_user_rate_per_min", "body_limit_bytes", "delete_requires"],
+      "additionalProperties": false,
+      "properties": {
+        "classes": {
+          "type": "object",
+          "required": ["light", "heavy", "ops"],
+          "additionalProperties": false,
+          "properties": {
+            "light": { "$ref": "#/$defs/classDef" },
+            "heavy": { "$ref": "#/$defs/classDef" },
+            "ops": { "$ref": "#/$defs/classDef" }
+          }
+        },
+        "per_user_in_flight": { "type": "integer", "minimum": 1 },
+        "per_user_rate_per_min": { "type": "integer", "minimum": 1 },
+        "body_limit_bytes": { "type": "integer", "minimum": 1024 },
+        "delete_requires": { "enum": ["superadmin"] }
+      }
+    },
+    "gateway": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/gatewayRoute" } },
+    "not_exposed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["method", "path", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+          "path": { "type": "string", "pattern": "^/(m/|livez$|readyz$)", "description": "Under /api for the /m paths; /livez and /readyz are Python probe paths that the gateway never routes." },
+          "legacy": { "type": "string", "pattern": "^/(api/.*|outcomes)?$" },
+          "reason": { "type": "string", "minLength": 8 }
+        }
+      }
+    },
+    "native": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/nativeRoute" } }
+  },
+  "$defs": {
+    "classDef": {
+      "type": "object",
+      "required": ["timeout_s"],
+      "additionalProperties": false,
+      "properties": {
+        "timeout_s": { "type": "number", "exclusiveMinimum": 0 },
+        "semaphore": { "type": "integer", "minimum": 1, "description": "Python per-class concurrency; a full class answers 429 with Retry-After." }
+      }
+    },
+    "gatewayRoute": {
+      "type": "object",
+      "required": ["id", "method", "path", "roles", "scope", "class", "compute", "answer", "audit", "cache", "csrf"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z]+(\\.[a-z_]+)+$" },
+        "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+        "path": { "type": "string", "pattern": "^/m/[a-z0-9_{}/.-]*$", "description": "Under /api. The browser calls /api/m/...; Python serves /m/..." },
+        "legacy": { "type": "string", "pattern": "^/(api/.*|outcomes)?$", "description": "The old upstream path the day-1 gateway translates to (P2.1). Root-relative paths (/ and /outcomes) are the old monitor on :8600." },
+        "roles": { "enum": ["all", "admin_up", "superadmin"] },
+        "scope": { "$ref": "common.schema.json#/$defs/scope" },
+        "class": { "enum": ["light", "heavy", "ops"] },
+        "compute": { "enum": ["sync", "precomputed", "per_car", "none"] },
+        "answer": { "enum": ["number", "catalog", "status", "html"], "description": "number: carries snapshot_set_id and the data date. catalog: explanations, ETag. status: state of the system. html: legacy page." },
+        "audit": { "enum": ["none", "vin", "dealer", "admin_write"], "description": "admin_write: a change an administrator makes (the same audit action as the native admin_write routes)." },
+        "audit_param": { "type": "string", "description": "Where the audited VIN is read from: a path or query parameter name." },
+        "cache": { "enum": ["none", "stale_on_error"] },
+        "csrf": { "type": "boolean", "description": "True for every method except GET: cookie sessions must send X-VC-Csrf." },
+        "as_of": { "enum": ["none", "as_of", "asof"], "description": "The upstream spelling of the as_of parameter. The gateway and Python accept as_of everywhere and map it." },
+        "as_of_default": { "enum": ["today", "snapshot"], "description": "What an absent as_of means on this route." },
+        "returns_202": { "type": "boolean" },
+        "notes": { "type": "string" }
+      },
+      "allOf": [
+        { "if": { "properties": { "audit": { "const": "vin" } }, "required": ["audit"] }, "then": { "required": ["audit_param"] } },
+        { "if": { "properties": { "method": { "const": "GET" } }, "required": ["method"] }, "then": { "properties": { "csrf": { "const": false } } } },
+        { "if": { "properties": { "method": { "not": { "const": "GET" } } }, "required": ["method"] }, "then": { "properties": { "csrf": { "const": true } } } },
+        { "if": { "properties": { "as_of": { "enum": ["as_of", "asof"] } }, "required": ["as_of"] }, "then": { "required": ["as_of_default"] } }
+      ]
+    },
+    "nativeRoute": {
+      "type": "object",
+      "required": ["id", "method", "path", "today", "target", "audit"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z]+(\\.[a-z_]+)+$" },
+        "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+        "path": { "type": "string", "pattern": "^/[A-Za-z0-9_:{}/.-]*$", "description": "Under /api, as NestJS writes it (:id)." },
+        "today": { "enum": ["all", "admin_up", "superadmin", "public", "service", "new"], "description": "Who may call it in the code today. new: the route does not exist yet." },
+        "target": { "enum": ["all", "admin_up", "superadmin", "public", "service", "by_kind", "internal"], "description": "Who may call it after Phase 2/3. by_kind: price jobs any signed-in user, other kinds admin and above or the user who requested the job." },
+        "audit": { "enum": ["none", "vin", "dealer", "admin_write", "login"] },
+        "spend": { "type": "boolean", "description": "The call can spend money on a paid source (capped by the spend ledger)." },
+        "service_scope": { "$ref": "common.schema.json#/$defs/serviceScope" },
+        "throttle": { "type": "string" },
+        "masking": { "type": "string", "description": "Fields removed for roles below the target of the field." },
+        "notes": { "type": "string" }
+      },
+      "allOf": [
+        { "if": { "properties": { "target": { "const": "service" } }, "required": ["target"] }, "then": { "required": ["service_scope"] } }
+      ]
+    }
+  }
+}

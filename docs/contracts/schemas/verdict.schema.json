@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.invalid/schemas/verdict.schema.json",
+  "title": "The verdict (one contract, one per page)",
+  "description": "Legacy key names of vinoracle.verdict.Verdict.to_dict() are kept so the port is mechanical; new keys are live_bid and validation. Money is whole US dollars. Sentences stay English in text fields with text_lang 'en'; the client writes the reader's language from the codes.",
+  "type": "object",
+  "required": ["call", "headline", "headline_code", "headline_vars", "max_bid", "current_bid", "headroom", "reasons", "reason_codes", "risks", "repair_used", "repair_source", "resale", "source", "snapshot", "lang", "text_lang", "live_bid", "validation"],
+  "additionalProperties": false,
+  "properties": {
+    "call": { "enum": ["bid", "no-bid", "unknown"] },
+    "headline": { "type": "string" },
+    "headline_code": {
+      "enum": ["bid_up_to", "bid_above_current", "stop_at_limit", "walk_away", "need_repair", "no_bid", "cannot_value", "not_a_car"],
+      "description": "Closed vocabulary. 'warming' is NOT a headline: a warming system answers 202, never a verdict."
+    },
+    "headline_vars": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max": { "type": "integer" },
+        "current": { "type": ["integer", "null"] },
+        "room": { "type": ["integer", "null"] }
+      }
+    },
+    "max_bid": { "oneOf": [{ "type": "integer" }, { "type": "null" }] },
+    "current_bid": { "oneOf": [{ "type": "integer" }, { "type": "null" }], "description": "The bid the decision USED. null when no bid was seen or when it was ignored (see live_bid.decision_use)." },
+    "headroom": { "oneOf": [{ "type": "integer" }, { "type": "null" }], "description": "max_bid minus current_bid. null whenever current_bid is null." },
+    "reasons": { "type": "array", "items": { "type": "string" } },
+    "reason_codes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "vars", "text", "text_lang"],
+        "additionalProperties": false,
+        "properties": {
+          "code": { "$ref": "common.schema.json#/$defs/code" },
+          "vars": { "type": "object" },
+          "text": { "type": "string" },
+          "text_lang": { "const": "en" }
+        }
+      }
+    },
+    "risks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["level", "text", "code", "vars", "text_lang"],
+        "additionalProperties": false,
+        "properties": {
+          "level": { "enum": ["block", "warn", "note"] },
+          "text": { "type": "string" },
+          "code": { "$ref": "common.schema.json#/$defs/code" },
+          "vars": { "type": "object" },
+          "text_lang": { "const": "en" }
+        }
+      }
+    },
+    "repair_used": { "type": ["number", "null"] },
+    "repair_source": { "type": ["string", "null"] },
+    "resale": { "oneOf": [{ "type": "integer" }, { "type": "null" }] },
+    "source": { "enum": ["prices", null] },
+    "snapshot": { "type": ["string", "null"] },
+    "lang": { "enum": ["en", "ka"] },
+    "text_lang": { "const": "en" },
+    "live_bid": { "$ref": "#/$defs/liveBid" },
+    "validation": { "$ref": "max-bid.schema.json#/$defs/validation" }
+  },
+  "allOf": [
+    {
+      "description": "A bid that was not used can never produce a statement about the bid.",
+      "if": {
+        "properties": { "live_bid": { "properties": { "decision_use": { "enum": ["ignored_stale", "ignored_unknown_age", "none"] } }, "required": ["decision_use"] } },
+        "required": ["live_bid"]
+      },
+      "then": {
+        "properties": {
+          "current_bid": { "type": "null" },
+          "headroom": { "type": "null" },
+          "headline_code": { "not": { "enum": ["walk_away", "stop_at_limit", "bid_above_current"] } }
+        }
+      }
+    },
+    {
+      "description": "A bid that was used is a number.",
+      "if": {
+        "properties": { "live_bid": { "properties": { "decision_use": { "enum": ["used", "final_price"] } }, "required": ["decision_use"] } },
+        "required": ["live_bid"]
+      },
+      "then": { "properties": { "current_bid": { "type": "integer" } } }
+    },
+    {
+      "description": "'no-bid' with a bid-based headline needs a bid that was used.",
+      "if": { "properties": { "headline_code": { "enum": ["walk_away", "stop_at_limit"] } }, "required": ["headline_code"] },
+      "then": { "properties": { "call": { "const": "no-bid" }, "current_bid": { "type": "integer" } } }
+    },
+    {
+      "if": { "properties": { "call": { "const": "bid" } }, "required": ["call"] },
+      "then": { "properties": { "max_bid": { "type": "integer" }, "headline_code": { "enum": ["bid_up_to", "bid_above_current"] } } }
+    },
+    {
+      "if": { "properties": { "call": { "const": "no-bid" } }, "required": ["call"] },
+      "then": { "properties": { "headline_code": { "enum": ["no_bid", "stop_at_limit", "walk_away"] } } }
+    },
+    {
+      "if": { "properties": { "call": { "const": "unknown" } }, "required": ["call"] },
+      "then": { "properties": { "max_bid": { "type": "null" }, "headline_code": { "enum": ["need_repair", "cannot_value", "not_a_car"] } } }
+    }
+  ],
+  "$defs": {
+    "liveBid": {
+      "type": "object",
+      "required": ["present", "kind", "amount_seen_usd", "source", "observed_at", "age_s", "age_state", "max_age_h", "auction_at", "auction_state", "decision_use"],
+      "additionalProperties": false,
+      "properties": {
+        "present": { "type": "boolean", "description": "Any bid value is recorded for this VIN." },
+        "kind": { "enum": ["live", "final", "unknown", "none"], "description": "live: before the hammer. final: read after the sale (the price). unknown: the source does not say. none: no bid recorded." },
+        "amount_seen_usd": { "oneOf": [{ "type": "integer" }, { "type": "null" }], "description": "What the source recorded, whether or not the decision used it." },
+        "source": { "oneOf": [{ "enum": ["copart", "iaai", "apiauctions", "autohelperbot"] }, { "type": "null" }] },
+        "observed_at": { "oneOf": [{ "$ref": "common.schema.json#/$defs/isoDateTime" }, { "type": "null" }], "description": "When OUR system last saw this bid (the lot row's import time), not when the auction house posted it." },
+        "age_s": { "oneOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }], "description": "Seconds from observed_at to the moment the answer was composed." },
+        "age_state": { "enum": ["fresh", "stale", "unknown", "closed", "none"], "description": "fresh: age <= max_age_h and the auction is not past. stale: older, or observed before the auction day when the auction day has begun. unknown: a bid exists but no observed_at. closed: the auction is past and the bid is final. none: no bid." },
+        "max_age_h": { "type": "number", "exclusiveMinimum": 0, "description": "N: the age limit used (config BID_MAX_AGE_HOURS)." },
+        "auction_at": { "oneOf": [{ "$ref": "common.schema.json#/$defs/isoDate" }, { "type": "null" }] },
+        "auction_state": { "enum": ["upcoming", "today", "past", "unknown"] },
+        "decision_use": { "enum": ["used", "ignored_stale", "ignored_unknown_age", "final_price", "none"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "age_state": { "const": "fresh" } }, "required": ["age_state"] },
+          "then": { "properties": { "decision_use": { "const": "used" }, "observed_at": { "type": "string" }, "age_s": { "type": "integer" } } }
+        },
+        {
+          "if": { "properties": { "age_state": { "const": "stale" } }, "required": ["age_state"] },
+          "then": { "properties": { "decision_use": { "const": "ignored_stale" } } }
+        },
+        {
+          "if": { "properties": { "age_state": { "const": "unknown" } }, "required": ["age_state"] },
+          "then": { "properties": { "decision_use": { "const": "ignored_unknown_age" } } }
+        },
+        {
+          "if": { "properties": { "age_state": { "const": "none" } }, "required": ["age_state"] },
+          "then": { "properties": { "decision_use": { "const": "none" }, "present": { "const": false } } }
+        }
+      ]
+    }
+  }
+}

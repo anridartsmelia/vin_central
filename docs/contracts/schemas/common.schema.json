@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.invalid/schemas/common.schema.json",
+  "title": "Shared definitions",
+  "description": "Small types reused by every contract schema. Draft, P1.5.",
+  "$defs": {
+    "vin": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]{6,17}$",
+      "description": "Upper-case VIN as the platform stores it (collect accepts 6 to 17 alphanumerics)."
+    },
+    "isoDate": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "Calendar date YYYY-MM-DD (UTC day)."
+    },
+    "isoDateTime": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$",
+      "description": "ISO-8601 timestamp with an explicit offset; the platform always writes Z."
+    },
+    "role": {
+      "type": "string",
+      "enum": ["superadmin", "admin", "expert"]
+    },
+    "scope": {
+      "type": "string",
+      "enum": ["models:read", "vin:read", "ops:read", "ops:run"]
+    },
+    "serviceScope": {
+      "type": "string",
+      "enum": ["worker:claim", "internal:spend", "internal:profile"]
+    },
+    "requestId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9-]{8,64}$",
+      "description": "Minted by the gateway (UUID v4 in practice), carried in X-Request-Id, the assertion claim rid, job rows and logs."
+    },
+    "kid": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,31}$"
+    },
+    "usd": {
+      "type": "number",
+      "description": "US dollars as a JSON number, never a string. The unit is fixed by the contract (meta.currency)."
+    },
+    "usdInt": {
+      "type": "integer",
+      "description": "Whole US dollars, rounded half away from zero by the producer."
+    },
+    "code": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{1,47}$",
+      "description": "A stable machine code. Clients write the sentence from the code; the English text beside it is a fallback."
+    },
+    "jobErrorCode": {
+      "enum": ["lease_expired", "fit_failed", "store_unavailable", "cancelled_by_admin", "promote_gate_failed", "pointer_moved", "internal_error"],
+      "description": "error.code of a failed job (jobs-202.md section 5). The database keeps only the free text ops.job.error; a worker writes '<code>: <sentence>' and Nest reads the code from the front."
+    },
+    "errorCode": {
+      "enum": [
+        "bad_request", "ai_not_configured", "provider_not_configured",
+        "auth_required", "session_expired", "account_disabled", "invalid_credentials", "service_token_invalid",
+        "assertion_missing", "assertion_invalid", "assertion_expired",
+        "forbidden_role", "csrf_required", "service_scope", "delete_requires_superadmin",
+        "not_found", "vin_not_found", "job_not_found",
+        "promote_gate_failed", "payload_too_large",
+        "validation_failed", "as_of_invalid", "as_of_before_data",
+        "login_throttled", "rate_limited", "concurrency_limited", "route_class_full",
+        "internal_error", "upstream_error", "upstream_auth_failed", "busy", "models_unavailable", "db_unavailable", "upstream_timeout",
+        "invalid_vin", "invalid_module", "confirm_required", "too_many_reports", "already_finished"
+      ],
+      "description": "The closed set of error.code values (the table in error-and-states.md section 2, plus the three assertion_* codes Python answers with, which the gateway turns into upstream_auth_failed). A new code is added here and in that table in the same change; check/validate.py rejects an error body whose code is not in this list, so a typo cannot ship."
+    }
+  }
+}

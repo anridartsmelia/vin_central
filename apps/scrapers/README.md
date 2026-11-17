@@ -129,6 +129,25 @@ OIDC login on `login.iaai.com`. After submitting, verify a **positive
 "Log Out" marker** — without a confirmed login the export silently returns
 the guest-limited CSV.
 
+The header now shows the member's name/initials and keeps Log Out inside
+the collapsed account menu, so the marker matches a logout control's
+`textContent` or `href`, not just visible text (job #8 failed on this).
+
+### Headless on the Linux GPU host (10.36.0.14), measured 2026-10-19
+- Python 3.14 cannot build `greenlet==3.0.3` (Playwright 1.47's pin). The
+  venv is built from a micromamba Python 3.12: `~/envs/py312`.
+- Chromium's system libraries (atk, cups, gbm, pango, cairo, X libs, alsa)
+  are not installed and there is no sudo; they come from the micromamba env
+  `~/envs/chromelibs` → `LD_LIBRARY_PATH=$HOME/envs/chromelibs/lib`.
+- The host has no `/etc/fonts`; Chromium aborts in `FontCache` on the first
+  text field ("Page crashed"). Fix: `FONTCONFIG_FILE=$HOME/envs/chromelibs/etc/fonts/fonts.conf`.
+- Runner: `~/logs/fresh_lots_run.sh` (sets the above + `HEADLESS=true`,
+  `PROFILES_DIR=~/scraper-profiles`, then `vinworker start --once` twice).
+- **Blocked:** from this host both copart.com and iaai.com answer with an
+  Imperva hCaptcha ("Additional security check is required") before any
+  login. The scrapers stop there; do not try to get past it. Running these
+  exports needs a source Imperva does not challenge (an operator machine).
+
 ### myauto.ge (`myauto_scraper.py`)
 Cloudflare-challenged for plain server clients; the scraper waits out the
 challenge in a persistent profile (`.pw-profile-myauto/`). VINs in listings

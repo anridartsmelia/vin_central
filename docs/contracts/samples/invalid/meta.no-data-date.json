@@ -1,0 +1,1 @@
+{ "contract": "answer/v1", "currency": "USD", "snapshot_set_id": 1, "snapshot": "2026-10-11T09-07Z", "as_of": "2026-10-20", "freshness": { "status": "unknown", "age_days": null }, "served_from": "cache" }

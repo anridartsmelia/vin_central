@@ -1,0 +1,195 @@
+/*
+ * Design tokens of the unified app. One file; styles.css imports it, and it pulls in
+ * kit.css (the styles of the shared components), so one import is enough.
+ *
+ * ============================================================================================
+ * BRAND: VIN Central, "Deep Field" (decision D21, docs/architecture/PLATFORM-UNIFIED.md
+ * section 6). Source of truth: apps/frontend/src/styles.css (header comment, :root tokens,
+ * the .nav block). Display: Barlow Condensed . UI: IBM Plex Sans . Data: IBM Plex Mono,
+ * with Noto Sans Georgian in every stack. All four are self-hosted through @fontsource
+ * (imported in main.tsx); nothing is loaded from a CDN.
+ *
+ * The direction: an orbital survey instrument reading returns through glass. Cool paper in
+ * light, a deep blue-violet field in dark (never #000), cold instrument light, and an
+ * electric indigo for anything the reader can act on.
+ *
+ * EMISSION IS SEMANTIC. Only two things may glow (--glow, dark only): something the system
+ * is actively reading (live), and the verdict. Everything else reflects.
+ *
+ * Status vocabulary, one meaning per colour, never reused (not for a series, not for brand):
+ *   --good  cleared / succeeded      --warn  partial / caution
+ *   --bad   failed                   --live  in flight, scanning, running (never the brand)
+ * ============================================================================================
+ *
+ * The kit's token NAMES are kept (features use them); their VALUES are Deep Field's:
+ *   --bg --panel --line --line-strong --ink --ink2 --muted     the surfaces and inks
+ *   --btn-bg --acc --focus                                     the brand indigo (actions)
+ *   --ok/--warn/--bad (+ -soft, -ink)                          the status vocabulary
+ *   --info (+ -ink)                                            = --live (pending work, notes)
+ *   --s1 .. --s6                                               CHART SERIES ONLY (below)
+ * and Deep Field's own names (--card --ink-soft --ink-faint --brand* --live* --good* --glow
+ * --shadow-* --r-* --font-ui --font-display --font-mono --font-ka) are defined as well, so a
+ * screen ported from vin-central can use them directly.
+ *
+ * Chart categorical palette (--s1..--s6): blue, orange, magenta, olive, rose, purple. It
+ * uses neither the brand indigo nor a status hue (green, amber, crimson, cyan). Validated
+ * with the dataviz validator (validate_palette.js) ON THE HOST, 2026-10-21:
+ *   light  "#2a78d6,#eb6834,#b4419a,#7f8f12,#d9608f,#8a3fc0"  --surface #ffffff  ALL PASS
+ *          (worst adjacent CVD dE 11.6, normal-vision dE 19.9, every slot >= 3:1)
+ *   dark   "#3a87e8,#e0652f,#c955ad,#84931a,#d0608f,#9d5ee6"  --surface #111422  ALL PASS
+ * Assign in fixed order, never cycled.
+ */
+@import './kit.css';
+
+/*
+ * Georgian: Noto Sans Georgian (SIL OFL 1.1, licence in ./fonts/OFL-LICENSE.txt), kept as
+ * local woff2 so the kit renders Georgian even where the @fontsource imports are absent
+ * (unit tests, other bundles). @fontsource/noto-sans-georgian adds the 500 and 700 cuts.
+ * unicode-range: a reader of Latin text never downloads it.
+ */
+@font-face {
+  font-family: 'Noto Sans Georgian';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/noto-sans-georgian-400.woff2') format('woff2');
+  unicode-range: U+0589, U+10A0-10FF, U+1C90-1CBA, U+1CBD-1CBF, U+205A, U+2D00-2D2F, U+2E31;
+}
+@font-face {
+  font-family: 'Noto Sans Georgian';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./fonts/noto-sans-georgian-600.woff2') format('woff2');
+  unicode-range: U+0589, U+10A0-10FF, U+1C90-1CBA, U+1CBD-1CBF, U+205A, U+2D00-2D2F, U+2E31;
+}
+
+:root {
+  color-scheme: light;
+
+  /* ---- type ---- */
+  --font-ui: 'IBM Plex Sans', 'Noto Sans Georgian', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Barlow Condensed', 'Noto Sans Georgian', 'Arial Narrow', var(--font-ui);
+  --font-mono: 'IBM Plex Mono', 'Noto Sans Georgian', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-ka: 'Noto Sans Georgian', var(--font-ui);
+  --font: var(--font-ui);
+  --mono: var(--font-mono);
+
+  /* ---- light: a star chart. Cool paper, violet cast. ---- */
+  --bg: #eceef6;
+  --card: #ffffff;
+  --ink: #12141f;
+  --ink-soft: #4a4f66;
+  --ink-faint: #676d88;          /* 4.5:1 on card */
+  --line: #dcdfec;
+  --line-strong: #bfc4da;
+
+  --brand: #5340d6;              /* electric indigo: fills, active states */
+  --brand-dark: #4433b8;
+  --brand-ink: #4b38cd;          /* brand-coloured text on bg or card */
+  --brand-contrast: #ffffff;
+  --brand-wash: #e9e6fb;
+
+  --live: #0d7d9c;               /* instrument light: scanning, gathering, running */
+  --live-wash: #dff0f6;
+  --good: #0f7d5c;
+  --good-wash: #ddf2ea;
+  --warn: #8a6510;
+  --warn-wash: #f7eedb;
+  --bad: #c22648;
+  --bad-wash: #fbe7ec;
+
+  --glow: none;                  /* emission is a dark-field affordance only */
+  --shadow-sm: 0 1px 2px rgba(18, 20, 31, 0.06);
+  --shadow-md: 0 6px 20px rgba(18, 20, 31, 0.10);
+  --shadow-lg: 0 20px 50px rgba(18, 20, 31, 0.22);
+  --r-sm: 6px; --r: 10px; --r-lg: 14px;
+  --maxw: 1120px;
+
+  /* ---- the kit's names, re-pointed to Deep Field ---- */
+  --panel: var(--card);
+  --ink2: var(--ink-soft);
+  --muted: var(--ink-faint);
+  --btn-bg: var(--brand);
+  --btn-ink: var(--brand-contrast);
+  --acc: var(--brand);
+  --acc-soft: var(--brand-wash);
+  --focus: var(--brand);
+
+  --ok: var(--good); --ok-soft: var(--good-wash); --ok-ink: var(--good);
+  --warn-soft: var(--warn-wash); --warn-ink: var(--warn);
+  --bad-soft: var(--bad-wash); --bad-ink: var(--bad);
+  --info: var(--live); --info-ink: var(--live);
+
+  /* charts only: categorical series, fixed order (validated, see the header) */
+  --s1: #2a78d6; --s2: #eb6834; --s3: #b4419a; --s4: #7f8f12; --s5: #d9608f; --s6: #8a3fc0;
+  --s1-soft: #2a78d61f; --s1-softer: #2a78d612;
+
+  --explain-line: color-mix(in srgb, var(--ink2) 55%, transparent);
+  --explain-width: 1px;
+  --sheet-bg: var(--panel); --sheet-shadow: var(--shadow-lg); --scrim: #12141f66;
+  --card-shadow: var(--shadow-sm);
+  --r-card: var(--r); --r-ctl: var(--r-sm);
+  --sp1: 4px; --sp2: 8px; --sp3: 12px; --sp4: 16px; --sp5: 24px; --sp6: 32px; --sp7: 48px;
+  --fs-meta: 12px; --fs-2: 14px; --fs-body: 16px; --fs-q: 20px; --fs-sec: 28px; --fs-hero: 40px;
+  --lh: 1.55;
+  --w-narrow: 680px; --w-wide: 1120px;
+  --nav-h: 56px;
+  --motion-sheet: 180ms; --motion-tip: 120ms;
+
+  /* the field behind the app: the yard grid (light) */
+  --field: radial-gradient(color-mix(in srgb, var(--ink) 6%, transparent) 1px, transparent 1px);
+  --field-size: 26px 26px;
+}
+:lang(ka) { --lh: 1.65; }
+
+/* Explain mode (presenter): thicker underlines, +2px type, wider drawer. */
+:root[data-explain='1'] { --explain-width: 2px; --fs-body: 18px; --fs-2: 16px; }
+
+/* ---- dark: the deep field. Blue-violet, never #000. By system preference unless the reader
+   forced light; the same values again under data-theme='dark' so a forced dark wins. ---- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --bg: #080a14; --card: #111422; --ink: #e9ebf7; --ink-soft: #a3a8c6; --ink-faint: #838ab0;
+    --line: #1e2236; --line-strong: #323856;
+    --brand: #7b61ff; --brand-dark: #9482ff; --brand-ink: #a294ff; --brand-contrast: #0a0720;
+    --brand-wash: #1a1540;
+    --live: #38d4ea; --live-wash: #0b2630;
+    --good: #2fd39f; --good-wash: #0a2a24;
+    --warn: #f3b63f; --warn-wash: #2a2110;
+    --bad: #ff4f70; --bad-wash: #2e1020;
+    --glow: 0 0 22px -6px currentColor;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.5); --shadow-md: 0 10px 30px rgba(0,0,0,.55);
+    --shadow-lg: 0 24px 60px rgba(0,0,0,.7);
+    --s1: #3a87e8; --s2: #e0652f; --s3: #c955ad; --s4: #84931a; --s5: #d0608f; --s6: #9d5ee6;
+    --s1-soft: #3a87e82e; --s1-softer: #3a87e817;
+    --scrim: #000000a6;
+    --field: radial-gradient(ellipse 60% 40% at 15% 0%, #7b61ff14, transparent 70%),
+             radial-gradient(ellipse 50% 40% at 90% 100%, #38d4ea0d, transparent 70%),
+             radial-gradient(color-mix(in srgb, var(--ink) 5%, transparent) 1px, transparent 1px);
+    --field-size: auto, auto, 26px 26px;
+  }
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #080a14; --card: #111422; --ink: #e9ebf7; --ink-soft: #a3a8c6; --ink-faint: #838ab0;
+  --line: #1e2236; --line-strong: #323856;
+  --brand: #7b61ff; --brand-dark: #9482ff; --brand-ink: #a294ff; --brand-contrast: #0a0720;
+  --brand-wash: #1a1540;
+  --live: #38d4ea; --live-wash: #0b2630;
+  --good: #2fd39f; --good-wash: #0a2a24;
+  --warn: #f3b63f; --warn-wash: #2a2110;
+  --bad: #ff4f70; --bad-wash: #2e1020;
+  --glow: 0 0 22px -6px currentColor;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,.5); --shadow-md: 0 10px 30px rgba(0,0,0,.55);
+  --shadow-lg: 0 24px 60px rgba(0,0,0,.7);
+  --s1: #3a87e8; --s2: #e0652f; --s3: #c955ad; --s4: #84931a; --s5: #d0608f; --s6: #9d5ee6;
+  --s1-soft: #3a87e82e; --s1-softer: #3a87e817;
+  --scrim: #000000a6;
+  --field: radial-gradient(ellipse 60% 40% at 15% 0%, #7b61ff14, transparent 70%),
+           radial-gradient(ellipse 50% 40% at 90% 100%, #38d4ea0d, transparent 70%),
+           radial-gradient(color-mix(in srgb, var(--ink) 5%, transparent) 1px, transparent 1px);
+  --field-size: auto, auto, 26px 26px;
+}
+:root[data-theme='light'] { color-scheme: light; }

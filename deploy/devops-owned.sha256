@@ -1,0 +1,15 @@
+# DevOps-owned files, byte for byte. Checked by tools/hygiene/check-devops-owned.sh.
+# Do not edit by hand. Regenerate only when DevOps hands over new files:
+#   tools/hygiene/gen-devops-owned.sh   (see docs/devops-owned-files.md)
+# Format: sha256sum, paths relative to the repository root.
+8c650e8e626c523d0bd9bc7e166010fb520383b2042b0135b327142d137f49cf  apps/backend/.dockerignore
+8cc3f28b9953ca1e8d86c8045b8637e7cfc28423b840e8fa771e5781cf8cb6ac  apps/backend/.gitlab-ci.yml
+b089c6d0201b522eca46480e851dc2f1c4d9523d4a91051a47c410e40e85b435  apps/backend/Dockerfile
+f6d08e5e7be134412f35b531f76799d5862d7ee4acc2e2a56c8f968ecb9a7459  apps/frontend/.dockerignore
+4f0b5b767fe025e4442120b491f28fd92cff4a04b59eb64673b4c52f31fcd8f5  apps/frontend/.gitlab-ci.yml
+ae11d8f70617d22d8031c01ef9620826dbdae320623236aeccdd50a44c843214  apps/frontend/Dockerfile
+040c61711e96686296383614635f5d3daef0bc3b296a1173b1e030d3c0514ee4  apps/frontend/docker-entrypoint.d/40-vin-config.sh
+618eb81968e0f70b6090a47dd863c9784267f5c15d00accd2f3d9f1fd660666a  apps/frontend/nginx.conf
+62eea632c6c4222b61cf3e9c582ff10e0e3bf940dc2e95890e1cada71dcb200e  apps/scrapers/.dockerignore
+449636876242de1d1094980173aef630c631a8928520883e307722bf04352ad3  apps/scrapers/.gitlab-ci.yml
+09bb9d3260f9f5b0ceca35329a9ca11cf84ae599fb19fda13180d742934a8928  apps/scrapers/Dockerfile

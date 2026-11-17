@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
- * Reviewer feedback on AI assessments — Phase 1 of the improvement loop.
+ * Reviewer feedback on AI assessments — the first step of the improvement loop.
  *
  * `assessment_feedback` is append-only: a reviewer who changes their mind
  * writes another row, and the current state is the newest row per

@@ -1,0 +1,8 @@
+{
+  "description": "How the payloads P0.7 captured under ~/platform/baseline map to the contract. The captured bodies are the library's own (unmodified, no meta block), so the only schema they can satisfy as-is is legacy-vinprice, which states the fields the new contract derives from. check/validate.py section 9 then DERIVES the contract's blocks (max_bid, deal_validation, live_bid, refusal class) from each payload and validates those against the real contract schemas. Globs are relative to the baseline directory.",
+  "map": [
+    { "glob": "vins100/*.json", "schema": "legacy-vinprice", "what": "100 lookups by VIN, explicit as_of" },
+    { "glob": "routes/vinprice.json", "schema": "legacy-vinprice", "what": "the fixed route-capture VIN" },
+    { "glob": "routes/vinprice_estimate.json", "schema": "legacy-vinprice", "what": "a car described by hand" }
+  ]
+}

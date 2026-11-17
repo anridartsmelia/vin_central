@@ -17,7 +17,7 @@ import { FEEDBACK_DEFECT, t } from './labels';
  * Three axes rather than a thumb: `correct` / `incorrect` / `missing`. A thumb
  * records satisfaction, and an expert can be dissatisfied with a correct
  * verdict — six months later nobody can tell which a thumb meant, and these
- * rows are the entire input to Phase 2.
+ * rows are the entire input to the improvement step.
  *
  * Two granularities, deliberately. A section-level "all correct" is one click
  * and expands server-side into a label per item, which is the only way per-item

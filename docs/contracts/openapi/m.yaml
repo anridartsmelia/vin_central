@@ -1,0 +1,720 @@
+openapi: 3.1.0
+info:
+  title: Caucasus Auto platform, the /api/m gateway (stubs)
+  version: 0.1.0-draft
+  summary: Stubs for every route the Nest gateway forwards to the Python models app.
+  description: |
+    DRAFT from P1.5. This is a contract stub, not a generated spec: parameters and the
+    shared envelopes are exact; the bodies of the library routes (the 26 Demand Lab routes
+    mounted unchanged under /m/lab) are deliberately typed as free objects because they pass
+    through untouched until P3.1. The contracted bodies are the ones with a schema here: the
+    error envelope, the 202 job bodies, the VIN answer, the verdict, the max bid, the meta
+    block and the freshness report.
+
+    Every operation id equals an id in docs/contracts/route-policy.json, and
+    check/validate.py fails when the two lists differ in either direction.
+
+    Paths are written relative to the server URL (/api), so the browser calls
+    /api/m/lab/meta, Nest strips /api and Python serves /m/lab/meta. Cookie sessions send
+    X-VC-Csrf on every non-GET request; Bearer clients do not need to.
+servers:
+  - url: /api
+    description: One origin. http://localhost:3101 on stage, http://localhost:3001 after cutover.
+tags:
+  - { name: lab, description: "Demand Lab library routes, mounted unchanged under /m/lab" }
+  - { name: models, description: "Method cards, glossary and freshness" }
+  - { name: vin, description: "The one VIN answer (the Oracle folded in)" }
+  - { name: ops, description: "Training monitor, outcomes, registry and pointer (admin and above; run actions superadmin)" }
+security:
+  - cookieSession: []
+  - bearer: []
+
+x-error-set: &errs
+  "400": { $ref: "#/components/responses/Error" }
+  "401": { $ref: "#/components/responses/Error" }
+  "403": { $ref: "#/components/responses/Error" }
+  "404": { $ref: "#/components/responses/Error" }
+  "422": { $ref: "#/components/responses/Error" }
+  "429": { $ref: "#/components/responses/Error" }
+  "502": { $ref: "#/components/responses/Error" }
+  "503": { $ref: "#/components/responses/Error" }
+  "504": { $ref: "#/components/responses/Error" }
+
+paths:
+  # ------------------------------------------------------------------ Demand Lab, mounted as is
+  /m/lab/meta:
+    get:
+      operationId: lab.meta
+      tags: [lab]
+      summary: Snapshot, as-of date, grains, segments, approaches
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+  /m/lab/series:
+    get:
+      operationId: lab.series
+      tags: [lab]
+      parameters:
+        - { name: grain, in: query, schema: { type: string, default: market } }
+        - { name: key, in: query, schema: { type: string, default: all } }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+  /m/lab/replay:
+    get:
+      operationId: lab.replay
+      tags: [lab]
+      parameters:
+        - { name: origin, in: query, required: true, description: "A backtest origin month, YYYY-MM-DD.", schema: { type: string } }
+        - { name: grain, in: query, schema: { type: string, default: market } }
+        - { name: key, in: query, schema: { type: string, default: all } }
+        - { name: supply, in: query, schema: { type: string, default: actual } }
+        - { name: approach, in: query, schema: { type: string, default: mixture_equal } }
+        - { name: history, in: query, schema: { type: integer, minimum: 0, maximum: 48, default: 12 } }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+  /m/lab/ai/evidence:
+    get:
+      operationId: lab.ai_evidence
+      tags: [lab]
+      parameters:
+        - { name: grain, in: query, schema: { type: string, default: unit } }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+  /m/lab/leaderboard:
+    get:
+      operationId: lab.leaderboard
+      tags: [lab]
+      parameters:
+        - { name: grain, in: query, schema: { type: string, default: market } }
+        - { name: supply, in: query, schema: { type: string, default: actual } }
+        - { name: since, in: query, schema: { type: string, default: "2024-01-01" } }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+  /m/lab/horizon:
+    get:
+      operationId: lab.horizon
+      tags: [lab]
+      parameters:
+        - { name: grain, in: query, schema: { type: string, default: market } }
+        - { name: supply, in: query, schema: { type: string, default: actual } }
+        - { name: since, in: query, schema: { type: string, default: "2024-01-01" } }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+  /m/lab/regime:
+    get:
+      operationId: lab.regime
+      tags: [lab]
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+  /m/lab/targets:
+    get:
+      operationId: lab.targets
+      tags: [lab]
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+  /m/lab/price/units:
+    get:
+      operationId: lab.price_units
+      tags: [lab]
+      parameters:
+        - { name: min_sales, in: query, schema: { type: integer, minimum: 1, default: 80 } }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+  /m/lab/price:
+    get:
+      operationId: lab.price
+      tags: [lab]
+      summary: The price engine's chain for a unit, year and mileage
+      parameters:
+        - { name: unit, in: query, required: true, schema: { type: string }, example: "Camry [XV50]" }
+        - { name: year, in: query, required: true, schema: { type: integer } }
+        - { name: mileage, in: query, required: true, description: "Miles, as the library takes it.", schema: { type: number } }
+        - { $ref: "#/components/parameters/AsOfSnapshotDefault" }
+        - { $ref: "#/components/parameters/Lang" }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+  /m/lab/explain:
+    get:
+      operationId: lab.explain
+      tags: [lab]
+      parameters:
+        - { name: origin, in: query, required: true, schema: { type: string } }
+        - { name: grain, in: query, schema: { type: string, default: market } }
+        - { name: key, in: query, schema: { type: string, default: all } }
+        - { $ref: "#/components/parameters/Lang" }
+        - { name: supply, in: query, schema: { type: string, default: actual } }
+        - { name: approach, in: query, schema: { type: string, default: mixture_equal } }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+  /m/lab/duration:
+    get:
+      operationId: lab.duration
+      tags: [lab]
+      parameters:
+        - { name: unit, in: query, schema: { type: string } }
+        - { name: segment, in: query, schema: { type: string } }
+        - { name: tenure, in: query, schema: { type: integer, minimum: 0, maximum: 24, default: 0 } }
+        - { $ref: "#/components/parameters/AsOfSnapshotDefault" }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+  /m/lab/maxbid:
+    get:
+      operationId: lab.maxbid
+      tags: [lab]
+      summary: Max bid for a unit through the price engine's chain; after P3.1 the same function as /m/vin
+      parameters:
+        - { name: unit, in: query, required: true, schema: { type: string } }
+        - { name: year, in: query, required: true, schema: { type: integer } }
+        - { name: mileage, in: query, required: true, schema: { type: number } }
+        - { name: repair, in: query, schema: { type: number, minimum: 0 } }
+        - { $ref: "#/components/parameters/Lang" }
+        - { name: capital_rate, in: query, description: "Default is maxbid.DEFAULT_CAPITAL_RATE.", schema: { type: number } }
+        - { name: margin_pct, in: query, description: "Default is maxbid.DEFAULT_MARGIN_PCT.", schema: { type: number } }
+        - { name: risk_factor, in: query, description: "Default is maxbid.DEFAULT_RISK_FACTOR.", schema: { type: number } }
+        - { $ref: "#/components/parameters/AsOfSnapshotDefault" }
+        - { name: repair_contingency, in: query, schema: { type: number, minimum: 0 } }
+        - { name: carry_in_bid, in: query, schema: { type: boolean } }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+  /m/lab/gauge:
+    get:
+      operationId: lab.gauge
+      tags: [lab]
+      parameters:
+        - { name: unit, in: query, schema: { type: string } }
+        - { $ref: "#/components/parameters/AsOfSnapshotDefault" }
+        - { $ref: "#/components/parameters/Lang" }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+  /m/lab/pressure:
+    get:
+      operationId: lab.pressure
+      tags: [lab]
+      parameters:
+        - { name: unit, in: query, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/AsOfSnapshotDefault" }
+        - { $ref: "#/components/parameters/Lang" }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+  /m/lab/events:
+    get:
+      operationId: lab.events
+      tags: [lab]
+      parameters:
+        - { name: unit, in: query, schema: { type: string } }
+        - { name: segment, in: query, schema: { type: string } }
+        - { name: year, in: query, schema: { type: integer } }
+        - { name: destination, in: query, schema: { type: string } }
+        - { $ref: "#/components/parameters/AsOfSnapshotDefault" }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+  /m/lab/emerging:
+    get:
+      operationId: lab.emerging
+      tags: [lab]
+      parameters:
+        - { $ref: "#/components/parameters/AsOfSnapshotDefault" }
+        - { name: setting, in: query, schema: { type: string, default: balanced } }
+        - { name: kinds, in: query, schema: { type: string } }
+        - { name: include_all, in: query, schema: { type: boolean, default: false } }
+        - { $ref: "#/components/parameters/Lang" }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        "202": { $ref: "#/components/responses/Accepted202" }
+        <<: *errs
+  /m/lab/emerging/matrix:
+    get:
+      operationId: lab.emerging_matrix
+      tags: [lab]
+      parameters:
+        - { $ref: "#/components/parameters/AsOfSnapshotDefault" }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        "202": { $ref: "#/components/responses/Accepted202" }
+        <<: *errs
+  /m/lab/forward:
+    get:
+      operationId: lab.forward
+      tags: [lab]
+      summary: The next four months, the only forecast no backtest covers
+      parameters:
+        - { name: grain, in: query, schema: { type: string, default: market } }
+        - { name: key, in: query, schema: { type: string, default: all } }
+        - { name: approach, in: query, schema: { type: string } }
+        - { name: anchor, in: query, schema: { type: boolean, default: true } }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        "202": { $ref: "#/components/responses/Accepted202" }
+        <<: *errs
+  /m/lab/policy:
+    get:
+      operationId: lab.policy
+      tags: [lab]
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+  /m/lab/pricetime:
+    get:
+      operationId: lab.pricetime
+      tags: [lab]
+      parameters:
+        - { name: unit, in: query, required: true, schema: { type: string } }
+        - { name: year, in: query, schema: { type: integer } }
+        - { name: mileage, in: query, schema: { type: number } }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+  /m/lab/health:
+    get:
+      operationId: lab.health
+      tags: [lab]
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+  /m/lab/vinprice:
+    get:
+      operationId: lab.vinprice
+      tags: [lab]
+      summary: Resale, new and auction price for one VIN, with the max bid and the deal
+      description: Per-car work. A cache hit answers 200; a miss answers 202 (jobs-202.md). Never "cannot value" because of load.
+      parameters:
+        - { name: vin, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 32 } }
+        - { name: make, in: query, schema: { type: string } }
+        - { name: model, in: query, schema: { type: string } }
+        - { name: year, in: query, schema: { type: integer, minimum: 1980, maximum: 2030 } }
+        - { name: mileage_km, in: query, schema: { type: number, minimum: 0, maximum: 1000000 } }
+        - { name: damage, in: query, schema: { type: string } }
+        - { name: title, in: query, schema: { type: string } }
+        - { name: fuel, in: query, schema: { type: string } }
+        - { name: drive, in: query, schema: { type: string } }
+        - { name: body, in: query, schema: { type: string } }
+        - { name: transmission, in: query, schema: { type: string } }
+        - { name: customs, in: query, schema: { type: string, enum: [cleared, uncleared] } }
+        - { name: est_retail_usd, in: query, schema: { type: number, exclusiveMinimum: 0 } }
+        - { name: engine_l, in: query, schema: { type: number, exclusiveMinimum: 0, maximum: 10 } }
+        - { name: repair, in: query, schema: { type: number, minimum: 0 } }
+        - { name: capital_rate, in: query, schema: { type: number } }
+        - { name: margin_pct, in: query, schema: { type: number } }
+        - { name: risk_factor, in: query, schema: { type: number } }
+        - { name: repair_contingency, in: query, schema: { type: number, minimum: 0 } }
+        - { name: carry_in_bid, in: query, schema: { type: boolean } }
+        - { $ref: "#/components/parameters/AsOfTodayDefault" }
+        - { $ref: "#/components/parameters/Lang" }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        "202": { $ref: "#/components/responses/Accepted202" }
+        <<: *errs
+  /m/lab/vinprice/estimate:
+    get:
+      operationId: lab.vinprice_estimate
+      tags: [lab]
+      summary: The same answer for a car described by hand
+      parameters:
+        - { name: make, in: query, required: true, schema: { type: string } }
+        - { name: model, in: query, required: true, schema: { type: string } }
+        - { name: year, in: query, required: true, schema: { type: integer, minimum: 1980, maximum: 2030 } }
+        - { name: mileage_km, in: query, schema: { type: number, minimum: 0, maximum: 1000000 } }
+        - { name: damage, in: query, schema: { type: string } }
+        - { name: title, in: query, schema: { type: string } }
+        - { name: fuel, in: query, schema: { type: string } }
+        - { name: drive, in: query, schema: { type: string } }
+        - { name: body, in: query, schema: { type: string } }
+        - { name: transmission, in: query, schema: { type: string } }
+        - { name: customs, in: query, schema: { type: string, enum: [cleared, uncleared] } }
+        - { name: est_retail_usd, in: query, schema: { type: number, exclusiveMinimum: 0 } }
+        - { name: engine_l, in: query, schema: { type: number, exclusiveMinimum: 0, maximum: 10 } }
+        - { name: repair, in: query, schema: { type: number, minimum: 0 } }
+        - { name: capital_rate, in: query, schema: { type: number } }
+        - { name: margin_pct, in: query, schema: { type: number } }
+        - { name: risk_factor, in: query, schema: { type: number } }
+        - { name: repair_contingency, in: query, schema: { type: number, minimum: 0 } }
+        - { name: carry_in_bid, in: query, schema: { type: boolean } }
+        - { $ref: "#/components/parameters/AsOfTodayDefault" }
+        - { $ref: "#/components/parameters/Lang" }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        "202": { $ref: "#/components/responses/Accepted202" }
+        <<: *errs
+  /m/lab/vinprice/leaderboard:
+    get:
+      operationId: lab.vinprice_leaderboard
+      tags: [lab]
+      parameters:
+        - { name: target, in: query, schema: { type: string, enum: [resale, new, auction], default: resale } }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+  /m/lab/vinprice/meta:
+    get:
+      operationId: lab.vinprice_meta
+      tags: [lab]
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+
+  # ------------------------------------------------------------------ cards, glossary, freshness
+  /m/models:
+    get:
+      operationId: models.list
+      tags: [models]
+      parameters:
+        - { name: cards, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200": { $ref: "#/components/responses/Catalog200" }
+        "304": { description: Not modified (ETag matched) }
+        <<: *errs
+  /m/models/{card_id}:
+    get:
+      operationId: models.card
+      tags: [models]
+      parameters:
+        - { name: card_id, in: path, required: true, schema: { type: string } }
+        - { name: live, in: query, schema: { type: boolean, default: true } }
+      responses:
+        "200": { $ref: "#/components/responses/Catalog200" }
+        "304": { description: Not modified (ETag matched) }
+        <<: *errs
+  /m/glossary:
+    get:
+      operationId: models.glossary
+      tags: [models]
+      parameters:
+        - { name: term, in: query, schema: { type: string } }
+      responses:
+        "200": { $ref: "#/components/responses/Catalog200" }
+        "304": { description: Not modified (ETag matched) }
+        <<: *errs
+  /m/freshness:
+    get:
+      operationId: models.freshness
+      tags: [models]
+      summary: One date per data source, and what the banner should say
+      responses:
+        "200":
+          description: Freshness report
+          content:
+            application/json:
+              schema: { $ref: "../schemas/freshness.schema.json" }
+        <<: *errs
+
+  # ------------------------------------------------------------------ the one VIN answer
+  /m/vin/{vin}:
+    get:
+      operationId: vin.answer
+      tags: [vin]
+      summary: Everything both systems know about a VIN, and what to do about it
+      description: One verdict per answer. A bid whose age is unknown or over the limit is shown but never used (answer-contract.md).
+      parameters:
+        - { $ref: "#/components/parameters/VinPath" }
+        - { name: repair, in: query, schema: { type: number, minimum: 0 } }
+        - { name: mileage_km, in: query, schema: { type: number, exclusiveMinimum: 0 } }
+        - { name: year, in: query, schema: { type: integer, minimum: 1980, maximum: 2030 } }
+        - { $ref: "#/components/parameters/AsOfTodayDefault" }
+        - { $ref: "#/components/parameters/Lang" }
+      responses:
+        "200":
+          description: The answer
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/X-Request-Id" }
+            X-Snapshot-Set-Id: { $ref: "#/components/headers/X-Snapshot-Set-Id" }
+            X-Snapshot: { $ref: "#/components/headers/X-Snapshot" }
+            X-Data-As-Of: { $ref: "#/components/headers/X-Data-As-Of" }
+            X-As-Of: { $ref: "#/components/headers/X-As-Of" }
+            X-Served-From: { $ref: "#/components/headers/X-Served-From" }
+          content:
+            application/json:
+              schema: { $ref: "../schemas/vin-answer.schema.json" }
+        "202": { $ref: "#/components/responses/Accepted202" }
+        <<: *errs
+  /m/vin/{vin}/profile:
+    get:
+      operationId: vin.profile
+      tags: [vin]
+      summary: The resolved profile alone, with every claim per field and when it was observed
+      parameters:
+        - { $ref: "#/components/parameters/VinPath" }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        <<: *errs
+  /m/vin/{vin}/prices:
+    get:
+      operationId: vin.prices
+      tags: [vin]
+      summary: Only the prices section of the answer
+      parameters:
+        - { $ref: "#/components/parameters/VinPath" }
+        - { name: repair, in: query, schema: { type: number, minimum: 0 } }
+        - { name: mileage_km, in: query, schema: { type: number, exclusiveMinimum: 0 } }
+        - { name: year, in: query, schema: { type: integer, minimum: 1980, maximum: 2030 } }
+        - { $ref: "#/components/parameters/AsOfTodayDefault" }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        "202": { $ref: "#/components/responses/Accepted202" }
+        <<: *errs
+
+  # ------------------------------------------------------------------ ops (admin and above)
+  /m/ops/monitor:
+    get:
+      operationId: ops.monitor
+      tags: [ops]
+      responses:
+        "200": { $ref: "#/components/responses/Status200" }
+        <<: *errs
+  /m/ops/training:
+    get:
+      operationId: ops.training
+      tags: [ops]
+      responses:
+        "200": { $ref: "#/components/responses/Status200" }
+        <<: *errs
+  /m/ops/outcomes/tags:
+    get:
+      operationId: ops.outcomes_tags
+      tags: [ops]
+      responses:
+        "200": { $ref: "#/components/responses/Status200" }
+        <<: *errs
+  /m/ops/outcomes:
+    get:
+      operationId: ops.outcomes
+      tags: [ops]
+      parameters:
+        - { name: tag, in: query, required: true, schema: { type: string } }
+      responses:
+        "200": { $ref: "#/components/responses/Number200" }
+        "202": { $ref: "#/components/responses/Accepted202" }
+        <<: *errs
+  /m/ops/policy:
+    get:
+      operationId: ops.policy
+      tags: [ops]
+      responses:
+        "200": { $ref: "#/components/responses/Status200" }
+        <<: *errs
+  /m/ops/snapshots:
+    get:
+      operationId: ops.snapshots
+      tags: [ops]
+      responses:
+        "200": { $ref: "#/components/responses/Status200" }
+        <<: *errs
+  /m/ops/runs:
+    get:
+      operationId: ops.runs
+      tags: [ops]
+      responses:
+        "200": { $ref: "#/components/responses/Status200" }
+        <<: *errs
+  /m/ops/runs/{run_id}:
+    get:
+      operationId: ops.run
+      tags: [ops]
+      parameters:
+        - { name: run_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { $ref: "#/components/responses/Status200" }
+        <<: *errs
+  /m/ops/legacy/:
+    get:
+      operationId: ops.legacy_monitor
+      tags: [ops]
+      summary: The legacy training monitor page, rewritten at serve time, for the iframe at #/admin/ops
+      responses:
+        "200": { $ref: "#/components/responses/Html200" }
+        <<: *errs
+  /m/ops/legacy/outcomes:
+    get:
+      operationId: ops.legacy_outcomes
+      tags: [ops]
+      responses:
+        "200": { $ref: "#/components/responses/Html200" }
+        <<: *errs
+  /m/ops/jobs:
+    post:
+      operationId: ops.enqueue
+      tags: [ops]
+      summary: Run a backtest, a unit sweep or a GPU job (superadmin)
+      security:
+        - cookieSession: []
+          csrf: []
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              additionalProperties: false
+              properties:
+                kind: { type: string, pattern: "^[a-z][a-z0-9_.]{2,47}$", description: "A job kind from the ops catalog, for example backtest.market, gpu.unit_sweep." }
+                params: { type: object }
+      responses:
+        "202": { $ref: "#/components/responses/Accepted202" }
+        "409": { $ref: "#/components/responses/Error" }
+        <<: *errs
+  /m/ops/promote:
+    post:
+      operationId: ops.promote
+      tags: [ops]
+      summary: Enqueue the promotion of a snapshot set - the gates run in a batch job, then the serving pointer flips (superadmin)
+      security:
+        - cookieSession: []
+          csrf: []
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [snapshot_set_id]
+              additionalProperties: false
+              properties:
+                snapshot_set_id: { type: integer, minimum: 1 }
+      responses:
+        "202": { $ref: "#/components/responses/Accepted202" }
+        "409": { $ref: "#/components/responses/Error" }
+        <<: *errs
+  /m/ops/rollback:
+    post:
+      operationId: ops.rollback
+      tags: [ops]
+      summary: Enqueue the rollback of the serving pointer to 'previous' (superadmin)
+      security:
+        - cookieSession: []
+          csrf: []
+        - bearer: []
+      responses:
+        "202": { $ref: "#/components/responses/Accepted202" }
+        "409": { $ref: "#/components/responses/Error" }
+        <<: *errs
+
+components:
+  securitySchemes:
+    cookieSession:
+      type: apiKey
+      in: cookie
+      name: vc_session
+      description: "The cookie name differs per environment (vc_session_stage on stage, __Host- prefixed over HTTPS in Kubernetes); see deploy/CONFIG.md. Non-GET requests also need the X-VC-Csrf header."
+    csrf:
+      type: apiKey
+      in: header
+      name: X-VC-Csrf
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    VinPath:
+      name: vin
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[A-Za-z0-9]{6,17}$" }
+    Lang:
+      name: lang
+      in: query
+      description: The reader's language. It changes sentences only, never a number or a code, and is not part of any cache key.
+      schema: { type: string, enum: [en, ka], default: en }
+    AsOfTodayDefault:
+      name: as_of
+      in: query
+      description: |
+        The date the price is for, YYYY-MM-DD. Absent means today (UTC). A date inside the data
+        is refused with 422 as_of_before_data; the earliest allowed date is in params.earliest.
+        Echoed in meta.as_of and the X-As-Of header. Baseline and parity runs always pass it.
+      schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+    AsOfSnapshotDefault:
+      name: as_of
+      in: query
+      description: |
+        As above, but absent means the serving snapshot's own as-of date (these library routes
+        have always defaulted to it). The library spells this parameter asof; the gateway and
+        Python accept as_of and map it. The old spelling is accepted for one release.
+      schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+  headers:
+    X-Request-Id:
+      description: The request id, minted at the gateway. Equals the rid in error bodies and in the assertion.
+      schema: { type: string }
+    X-Snapshot-Set-Id:
+      description: models.snapshot_set.id the numbers were computed on, or "legacy" while the gateway points at the old services.
+      schema: { type: string }
+    X-Snapshot:
+      description: The derived snapshot name.
+      schema: { type: string }
+    X-Data-As-Of:
+      description: Last day of sales data behind the numbers, YYYY-MM-DD.
+      schema: { type: string }
+    X-As-Of:
+      description: The date the price is for, YYYY-MM-DD.
+      schema: { type: string }
+    X-Served-From:
+      description: computed, cache, precomputed or legacy_upstream.
+      schema: { type: string, enum: [computed, cache, precomputed, legacy_upstream] }
+    Retry-After:
+      description: Seconds. On 202, 429 and 503 busy.
+      schema: { type: integer }
+  responses:
+    Error:
+      description: Error envelope (error-and-states.md)
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/X-Request-Id" }
+        Retry-After: { $ref: "#/components/headers/Retry-After" }
+      content:
+        application/json:
+          schema: { $ref: "../schemas/error.schema.json" }
+    Accepted202:
+      description: Not ready yet. A pending job or a warming system, never a verdict (jobs-202.md).
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/X-Request-Id" }
+        Retry-After: { $ref: "#/components/headers/Retry-After" }
+      content:
+        application/json:
+          schema: { $ref: "../schemas/job-accepted.schema.json" }
+    Number200:
+      description: A number-bearing answer. Always carries the five answer headers; new code also carries meta in the body.
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/X-Request-Id" }
+        X-Snapshot-Set-Id: { $ref: "#/components/headers/X-Snapshot-Set-Id" }
+        X-Snapshot: { $ref: "#/components/headers/X-Snapshot" }
+        X-Data-As-Of: { $ref: "#/components/headers/X-Data-As-Of" }
+        X-As-Of: { $ref: "#/components/headers/X-As-Of" }
+        X-Served-From: { $ref: "#/components/headers/X-Served-From" }
+      content:
+        application/json:
+          schema: { type: object, description: "The library's own body, passed through unchanged until P3.1." }
+    Catalog200:
+      description: Explanations. ETag and If-None-Match are honoured; the gateway serves the last good copy if Python is down.
+      headers:
+        ETag: { schema: { type: string } }
+        X-Request-Id: { $ref: "#/components/headers/X-Request-Id" }
+      content:
+        application/json:
+          schema: { type: object }
+    Status200:
+      description: State of the system.
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/X-Request-Id" }
+      content:
+        application/json:
+          schema: { type: object }
+    Html200:
+      description: A legacy page, rewritten at serve time. Sent with frame-ancestors 'self'.
+      content:
+        text/html:
+          schema: { type: string }

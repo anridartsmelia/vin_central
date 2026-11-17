@@ -1,0 +1,10 @@
+# tools/demo/40-demo.cron.pending - NOT INSTALLED by the demo tools. Keeps the demo up and brings it back after a host reboot (cron-install.sh
+# refuses @reboot and other @-shortcuts, so this is an every-minute ensure line: after a reboot the demo is back within a minute).
+# ensure.sh is silent when all is well, does nothing while ~/platform/demo/run/demo.down exists (down.sh writes it) or before up.sh ever ran.
+# Install (a user-crontab edit: needs the user's go-ahead; tools/cron-install.sh is the only tool that edits the crontab):
+#   cp ~/platform/tools/demo/40-demo.cron.pending ~/platform/cron.d/40-demo.cron && bash ~/platform/tools/cron-install.sh --install
+# Remove:
+#   rm ~/platform/cron.d/40-demo.cron && bash ~/platform/tools/cron-install.sh --install
+#
+# minute hour dom month dow  command
+* * * * *   nice -n 5 $HOME/platform/tools/demo/ensure.sh >> $HOME/platform/logs/demo/ensure.log 2>&1

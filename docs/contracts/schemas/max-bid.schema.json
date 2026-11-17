@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.invalid/schemas/max-bid.schema.json",
+  "title": "Max bid (ONE function, three routes)",
+  "description": "The block /m/vin, /m/lab/vinprice and /m/lab/maxbid all return, because they all call one function (D4). The headline is the vinprice champion basis; the price-engine figure sits beside it as a labelled reference. Legacy keys of the library's max_bid dict (components, policy, before_repair, months_to_sell and so on) are allowed and pass through untouched.",
+  "type": "object",
+  "required": ["usable", "max_bid", "basis", "reference", "validation"],
+  "properties": {
+    "usable": { "type": "boolean" },
+    "max_bid": { "oneOf": [{ "type": "integer" }, { "type": "null" }], "description": "Whole USD. null when not usable." },
+    "basis": { "const": "vinprice_champion", "description": "Which figure is the headline. Fixed by D4." },
+    "reference": {
+      "type": "object",
+      "required": ["source", "label_code", "issued"],
+      "additionalProperties": false,
+      "properties": {
+        "source": { "const": "price_engine" },
+        "label_code": { "const": "price_engine_reference" },
+        "issued": { "type": "boolean", "description": "False when the engine refuses the car (invalid_input, thin_data, map_needs_update)." },
+        "max_bid": { "oneOf": [{ "type": "integer" }, { "type": "null" }], "description": "The same max-bid formula applied to the engine's own resale figure." },
+        "resale_central": { "type": ["number", "null"] },
+        "resale_low": { "type": ["number", "null"] },
+        "delta_pct": { "type": ["number", "null"], "description": "(headline - reference) / reference * 100, one decimal. null when either figure is missing." },
+        "coverage": {
+          "type": "object",
+          "required": ["covered"],
+          "properties": {
+            "covered": { "type": ["boolean", "null"] },
+            "code": { "type": ["string", "null"] }
+          }
+        }
+      }
+    },
+    "validation": { "$ref": "#/$defs/validation" },
+    "blocking": { "type": "array", "items": { "type": "string" } },
+    "reason": { "type": "string" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "usable": { "const": true } }, "required": ["usable"] },
+      "then": { "properties": { "max_bid": { "type": "integer" } } }
+    },
+    {
+      "if": { "properties": { "usable": { "const": false } }, "required": ["usable"] },
+      "then": { "properties": { "max_bid": { "type": "null" } } }
+    }
+  ],
+  "$defs": {
+    "validation": {
+      "type": "object",
+      "required": ["status", "rests_on"],
+      "additionalProperties": false,
+      "properties": {
+        "status": { "enum": ["validated", "not_validated", "not_tested"], "description": "validated: every target it rests on has a champion that won a backtest. not_validated: at least one has no champion. not_tested: no test exists at all." },
+        "rests_on": { "type": "array", "items": { "enum": ["resale", "new", "auction"] }, "uniqueItems": true },
+        "unvalidated": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["target", "reason_code"],
+            "additionalProperties": false,
+            "properties": {
+              "target": { "enum": ["resale", "new", "auction"] },
+              "reason_code": { "enum": ["no_champion", "no_valid_split", "too_few_truth_rows", "not_tested"], "description": "no_champion: the target has no champion row at all. no_valid_split: the library names a champion but only as the leader of a provisional backtest (backtest.provisional is set, no valid test block). too_few_truth_rows: fewer truth rows than the minimum. not_tested: no backtest exists." },
+              "n_truth": { "type": ["integer", "null"] },
+              "n_splits": { "type": ["integer", "null"] }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "validated" } }, "required": ["status"] },
+          "then": { "properties": { "unvalidated": { "maxItems": 0 } } }
+        },
+        {
+          "if": { "properties": { "status": { "enum": ["not_validated", "not_tested"] } }, "required": ["status"] },
+          "then": { "required": ["unvalidated"], "properties": { "unvalidated": { "minItems": 1 } } }
+        }
+      ]
+    }
+  }
+}

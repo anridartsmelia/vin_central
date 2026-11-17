@@ -1,0 +1,79 @@
+/*
+ * vin-central's design tokens, mapped onto the Lab's (plan section 6 "Design system
+ * merge"). Imported once by styles.css. Applies only inside a `.vc-legacy` subtree, the scope
+ * scripts/scope-legacy-css.mjs puts every ported vin-central rule under.
+ *
+ * The Lab's tokens (kit/tokens.css) ARE the design system. vin-central's stylesheet declares 36
+ * custom properties in its :root; its 29 colour, shape and shadow tokens are aliased below
+ * (the 7 that are fonts and motion get their own lines), so a ported screen:
+ *   - takes the Lab palette (the Lab's light and dark values, WCAG-checked, follow automatically,
+ *     because an alias is a var(), not a copy),
+ *   - needs no edit to its CSS to look like the rest of the app,
+ *   - and shrinks as screens are converted to the kit, until this file is deleted.
+ *
+ * Same name in both systems, so no alias (a self-reference would be invalid):
+ *   --bg  --ink  --line  --line-strong
+ * `--warn`, `--good`, `--bad` become the Lab's TEXT-SAFE inks: vin-central uses them as text
+ * and border colours on cards, and the Lab's plain --warn/--ok/--bad are chart fills.
+ *
+ * The aliases are declared on the scope class only, so nothing outside a ported screen sees them:
+ * a Lab component can never be restyled by a vin-central name.
+ */
+.vc-legacy {
+  /* surfaces and text (3 aliases; --bg --ink --line --line-strong are the Lab's own) */
+  --card: var(--panel);
+  --ink-soft: var(--ink2);
+  --ink-faint: var(--muted);
+
+  /* brand (5): NOT aliased. kit/tokens.css declares Deep Field's own --brand --brand-dark --brand-ink --brand-contrast
+     --brand-wash on :root (light and dark), so a ported screen inherits the electric indigo directly. The old aliases
+     mapped --brand-ink to the info ink (teal #0d7d9c / #38d4ea) and --brand-wash to the series-1 blue (D21 leftover). */
+
+  /* instrument light and the three statuses, each with its wash (8) */
+  --live: var(--info);
+  --live-wash: var(--s1-softer);
+  --good: var(--ok-ink);
+  --good-wash: var(--ok-soft);
+  --warn: var(--warn-ink);
+  --warn-wash: var(--warn-soft);
+  --bad: var(--bad-ink);
+  --bad-wash: var(--bad-soft);
+
+  /* emission is a dark-field affordance the Lab does not have (2) */
+  --glow: transparent;
+  /* --field: the app's own (D21: the Lab dot grid, not the vin-central starfield) */
+
+  /* shadows (3), radii (3), width (1) */
+  --shadow-sm: var(--card-shadow);
+  --shadow-md: var(--card-shadow);
+  --shadow-lg: var(--sheet-shadow);
+  --r-sm: calc(var(--r-ctl) - 2px);
+  --r: var(--r-ctl);
+  --r-lg: var(--r-card);
+  --maxw: var(--w-wide);
+
+  /* fonts and motion (7): their own lines, not colour aliases */
+  --font-ui: var(--font);
+  /* --font-display: the app's own Barlow Condensed (D21 type scale) */
+  --font-mono: var(--mono);
+  --font-ka: var(--font);
+  --t-quick: var(--motion-tip);
+  --t-settle: 260ms;
+  --ease: cubic-bezier(.2, .7, .3, 1);
+
+  color: var(--ink);
+  font-family: var(--font);
+}
+
+/* ---- the ported vin-central pages follow the app's type scale and field --------------------------
+   h1 in the display face (Barlow Condensed via the app's --font-display), uppercase in Latin only (Georgian has no
+   case: uppercasing it gives Mtavruli). The page background is the app's own field (the Lab dot grid), not the
+   vin-central starfield: the scope is transparent and the shell's field shows through. */
+.vc-legacy.vc-legacy,
+:root[data-theme='dark'] .vc-legacy.vc-legacy,
+:root:not([data-theme='light']) .vc-legacy.vc-legacy { background-color: transparent; background-image: none; }
+.vc-legacy h1 { font-family: var(--font-display); text-transform: uppercase; letter-spacing: .025em; font-weight: 700; }
+.vc-legacy .section-title h1 { font-size: 24px; margin: 0; line-height: 1.1; display: inline-flex; align-items: center; gap: 8px; }
+.vc-legacy h1.vc-page-h1 { font-size: 24px; margin: 8px 0 12px; }
+:root:lang(ka) .vc-legacy h1,
+:root:lang(ka) .vc-legacy h2 { text-transform: none; letter-spacing: 0; }

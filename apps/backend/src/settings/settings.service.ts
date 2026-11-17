@@ -1,6 +1,6 @@
-import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { MoreThan, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { AppSetting } from '../entities/app-setting.entity';
 import { SpendEvent } from '../entities/spend-event.entity';
 
@@ -114,8 +114,6 @@ const DEFAULTS = {
 
 @Injectable()
 export class SettingsService {
-  private readonly logger = new Logger(SettingsService.name);
-
   constructor(
     @InjectRepository(AppSetting) private settings: Repository<AppSetting>,
     @InjectRepository(SpendEvent) private spend: Repository<SpendEvent>,

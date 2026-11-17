@@ -1,0 +1,57 @@
+import { dealersApi } from './api';
+import { StateBox, STATUS_WORDS, num, useFetch, useL } from './ui';
+import type { Nav } from './DealersPage';
+import { useLang } from '../../ui/lang';
+
+const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+export function SegmentsPage(_: { nav: Nav }) {
+  const L = useL();
+  const { lang } = useLang();
+  const res = useFetch(() => dealersApi.segments(), []);
+  const head = (
+    <div className="hero hero-page">
+      <h1>{L('Dealer groups', 'დილერთა ჯგუფები')}</h1>
+      <p className="lead">{L('Dealers are grouped by how they buy, so each one is compared with dealers like them.', 'დილერები დაჯგუფებულია შესყიდვის მანერით, რომ თითოეული მსგავსებს შევადაროთ.')}</p>
+    </div>
+  );
+  if (res.loading) return <>{head}<StateBox kind="loading" text={L('Loading…', 'იტვირთება…')} /></>;
+  if (res.error) return <>{head}<StateBox kind="error" text={L('Could not load the groups.', 'ვერ ჩაიტვირთა.')} detail={res.error} /></>;
+  const d = res.data!;
+  if (!d.available || !d.items.length)
+    return <>{head}<StateBox kind="preparing" text={L('Dealer groups are being prepared.', 'ჯგუფები მზადდება.')} detail={d.reason} /></>;
+
+  return (
+    <>
+      {head}
+      <div className="cards dl-segcards">
+        {d.items.map((s) => {
+          const desc = s.description;
+          const text = typeof desc === 'string' ? desc : isObj(desc) ? (lang === 'ka' ? desc.ka || desc.en : desc.en || desc.ka) : null;
+          return (
+            <div className="card pad" key={s.segment}>
+              <h3 className="cardtitle">{(lang === 'ka' ? s.name_ka : s.name_en) || s.name_en || s.segment}</h3>
+              <div className="dl-score-num dl-seg-n">{num(s.live?.n_profiles ?? s.n_dealers)}</div>
+              <div className="muted dl-small">{L('dealers', 'დილერი')}</div>
+              {text && <p className="dl-small">{text}</p>}
+              {isObj(desc) && isObj(desc.medians) && (
+                <dl className="dl-facts dl-facts-2">
+                  {Object.entries(desc.medians).slice(0, 6).map(([k, v]) => (
+                    <div key={k}><dt>{k.replace(/_/g, ' ')}</dt><dd>{typeof v === 'number' ? num(v, 1) : String(v)}</dd></div>
+                  ))}
+                </dl>
+              )}
+              {s.live?.by_status && (
+                <div className="chips-row" style={{ marginTop: 8 }}>
+                  {Object.entries(s.live.by_status).map(([k, n]) => (
+                    <span key={k} className={`dl-status dl-status-${k}`}>{STATUS_WORDS[k] ? L(STATUS_WORDS[k][0], STATUS_WORDS[k][1]) : k} · {num(n)}</span>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}

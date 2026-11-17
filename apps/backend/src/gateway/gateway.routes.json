@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "notes": [
+    "The gateway route table (P2.1). The browser calls /api/m/<path>; the FIRST rule whose `match` fits the public path (/m/<path>) names the upstream.",
+    "DEFAULT (security sprint, finding 9): every rule routes to the merged Python app (`models`, kind 'platform': the public path is sent unchanged, signed with the ES256 identity header). The gateway never defaults to the old live services.",
+    "The old services stay DEFINED (lab-legacy :8099, oracle-legacy :8110, monitor-legacy :8600, kind 'legacy': /m/lab/X becomes /api/X, GET and HEAD only, no identity header) so a deliberate flip back is one word, but a rule that routes to one of them is refused at load unless GATEWAY_ALLOW_LEGACY=1 (and, in a stage process, ALLOW_LIVE_LEGACY_READS=1).",
+    "The gateway re-reads this file (or GATEWAY_ROUTES_FILE) within 2 seconds (no restart); a table that does not validate is not applied.",
+    "max_in_flight caps how many requests the gateway has open to that upstream at once (the rest wait up to GATEWAY_QUEUE_WAIT_MS, then 503 busy).",
+    "`url_env` (optional) names an environment key that replaces `url` (MODELS_URL on every deployment). Unknown keys in this file are refused at load."
+  ],
+  "upstreams": {
+    "lab-legacy": { "kind": "legacy", "url": "http://127.0.0.1:8099", "max_in_flight": 3 },
+    "oracle-legacy": { "kind": "legacy", "url": "http://127.0.0.1:8110", "max_in_flight": 3 },
+    "monitor-legacy": { "kind": "legacy", "url": "http://127.0.0.1:8600", "max_in_flight": 2 },
+    "models": { "kind": "platform", "url": "http://127.0.0.1:8199", "url_env": "MODELS_URL", "ready_path": "/readyz" }
+  },
+  "rules": [
+    { "match": "/m/vin/*", "to": "models" },
+    { "match": "/m/ops/*", "to": "models" },
+    { "match": "/m/*", "to": "models" }
+  ]
+}

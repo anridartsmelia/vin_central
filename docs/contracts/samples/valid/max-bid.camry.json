@@ -1,0 +1,6 @@
+{
+  "usable": true, "max_bid": 1628, "basis": "vinprice_champion",
+  "reference": { "source": "price_engine", "label_code": "price_engine_reference", "issued": true, "max_bid": 1401, "delta_pct": 16.2, "coverage": { "covered": true, "code": null } },
+  "validation": { "status": "validated", "rests_on": ["resale"], "unvalidated": [] },
+  "before_repair": 2128, "months_to_sell": 3.2
+}

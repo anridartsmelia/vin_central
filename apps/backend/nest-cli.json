@@ -3,6 +3,21 @@
   "collection": "@nestjs/schematics",
   "sourceRoot": "src",
   "compilerOptions": {
-    "deleteOutDir": true
+    "deleteOutDir": true,
+    "assets": [
+      {
+        "include": "platform-db/sql/**/*.sql",
+        "outDir": "dist"
+      },
+      {
+        "include": "platform-db/db/*.json",
+        "outDir": "dist"
+      },
+      {
+        "include": "assistant/knowledge/*.md",
+        "outDir": "dist"
+      }
+    ],
+    "watchAssets": false
   }
 }

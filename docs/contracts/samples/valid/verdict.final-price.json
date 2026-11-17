@@ -1,0 +1,9 @@
+{
+  "call": "no-bid", "headline": "Walk away — bidding is already at $2,300, above our $1,628 limit", "headline_code": "walk_away", "headline_vars": { "max": 1628, "current": 2300, "room": -672 },
+  "max_bid": 1628, "current_bid": 2300, "headroom": -672,
+  "reasons": [], "reason_codes": [], "risks": [],
+  "repair_used": 500, "repair_source": "you entered it", "resale": 6410, "source": "prices",
+  "snapshot": "2026-10-11T09-07Z", "lang": "en", "text_lang": "en",
+  "live_bid": { "present": true, "kind": "final", "amount_seen_usd": 2300, "source": "copart", "observed_at": "2026-10-10T20:00:00Z", "age_s": 904800, "age_state": "closed", "max_age_h": 6, "auction_at": "2026-10-09", "auction_state": "past", "decision_use": "final_price" },
+  "validation": { "status": "validated", "rests_on": ["resale"], "unvalidated": [] }
+}

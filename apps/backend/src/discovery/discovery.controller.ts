@@ -2,7 +2,9 @@ import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query } from '
 import { DiscoveryService } from './discovery.service';
 import { Roles } from '../auth/decorators';
 
+/** Admin and above for every route (docs/contracts/access-matrix.md discovery.*). */
 @Controller('discovery')
+@Roles('superadmin', 'admin')
 export class DiscoveryController {
   constructor(private readonly discovery: DiscoveryService) {}
 

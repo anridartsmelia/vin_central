@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.invalid/schemas/freshness.schema.json",
+  "title": "GET /api/m/freshness",
+  "description": "What the freshness banner and the data-dates strip read. One row per data source, each with its own date.",
+  "type": "object",
+  "required": ["meta", "sources", "banner"],
+  "additionalProperties": false,
+  "properties": {
+    "meta": { "$ref": "meta.schema.json" },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["source", "as_of", "age_days", "status"],
+        "additionalProperties": false,
+        "properties": {
+          "source": { "enum": ["sales", "central", "copart", "iaai", "myauto", "serving_snapshot"] },
+          "as_of": { "oneOf": [{ "$ref": "common.schema.json#/$defs/isoDate" }, { "type": "null" }] },
+          "age_days": { "type": ["integer", "null"], "minimum": 0 },
+          "status": { "enum": ["fresh", "aging", "stale", "unknown"] }
+        }
+      }
+    },
+    "upcoming_lots": { "type": ["integer", "null"], "minimum": 0, "description": "Open lots whose auction date is today or later. 0 is what makes the Dealers page say that nothing is upcoming." },
+    "banner": {
+      "type": "object",
+      "required": ["level", "code"],
+      "additionalProperties": false,
+      "properties": {
+        "level": { "enum": ["none", "info", "warn"] },
+        "code": { "enum": ["ok", "data_aging", "data_stale", "lots_stale", "no_upcoming_lots", "not_validated_target"] }
+      }
+    }
+  }
+}

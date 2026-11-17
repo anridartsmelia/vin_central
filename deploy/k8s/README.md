@@ -69,12 +69,12 @@ A brand-new database needs nothing — the scheduler applies the full schema.
 
 ## Storage (CarFax PDFs)
 
-`STORAGE_DRIVER=gdrive` is recommended in-cluster: no PVC, survives restarts,
+`STORAGE_DRIVER=s3` (the cluster's MinIO, or AWS S3) is recommended in-cluster: no PVC, survives restarts,
 shared by every replica. With `local` you **must** attach a ReadWriteMany PVC,
 otherwise PDFs are written to one pod's ephemeral disk, are invisible to the
 other replica, and disappear on restart while the DB rows still reference them.
 
-Refs are driver-prefixed (`gdrive:<id>` / `local:<path>`), so files written
+Refs are driver-prefixed (`s3:<bucket>/<key>` / `local:<path>`), so files written
 before a driver switch keep resolving.
 
 ## Scrapers: what actually works in-cluster

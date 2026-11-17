@@ -1,0 +1,13 @@
+# P0.1 backups. Installed into the user crontab by ~/platform/tools/cron-install.sh (the only thing that edits the crontab).
+# Host time is UTC. Every job runs at low priority (nice 10, ionice idle); each tool appends its own lines to
+# ~/backups/backup.log and takes a lock, so a late run never overlaps itself. Nothing here restarts anything.
+#
+# minute hour dom month dow  command
+# nightly pg_dump -Fc of vin_central + globals, second copy, verified
+30 1 * * *   nice -n 10 ionice -c3 $HOME/platform/tools/backup/pg-backup.sh >> $HOME/backups/backup.log 2>&1
+# weekly (Sunday) incremental copy of the non-regenerable files
+15 2 * * 0   nice -n 10 ionice -c3 $HOME/platform/tools/backup/data-backup.sh >> $HOME/backups/backup.log 2>&1
+# retention: 14 daily + 8 weekly dumps, 8 data snapshots, 12 restore reports (own artefacts only)
+30 4 * * *   nice -n 10 ionice -c3 $HOME/platform/tools/backup/prune.sh --apply >> $HOME/backups/backup.log 2>&1
+# monthly restore test of the latest dump into a scratch cluster on :5433 (destroyed afterwards)
+45 3 1 * *   nice -n 10 ionice -c3 $HOME/platform/tools/backup/restore-test.sh >> $HOME/backups/backup.log 2>&1

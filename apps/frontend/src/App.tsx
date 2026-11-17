@@ -7,6 +7,7 @@ import { ActivityDrawer } from './features/activity/ActivityDrawer';
 import { MyautoPage } from './features/myauto/MyautoPage';
 import { MyLookups } from './features/lookups/MyLookups';
 import { AdminPage } from './features/admin/AdminPage';
+import { DealersPage } from './features/dealers/DealersPage';
 import { Wrench, Activity, Car, Sun, Moon, Refresh } from './ui/icons';
 import { useTheme } from './ui/useTheme';
 import { useLang } from './ui/lang';
@@ -22,7 +23,7 @@ export default function App() {
   const [toolsOpen, setToolsOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [tab, setTab] = useState<'vehicles' | 'myauto' | 'admin'>('vehicles');
+  const [tab, setTab] = useState<'vehicles' | 'myauto' | 'dealers' | 'admin'>('vehicles');
   const { theme, toggle } = useTheme();
   const { lang, setLang } = useLang();
   const t = useT();
@@ -55,6 +56,9 @@ export default function App() {
           <nav className="tabs">
             <button className={`tab ${tab === 'vehicles' ? 'active' : ''}`} onClick={() => setTab('vehicles')}>{t('navVehicles')}</button>
             <button className={`tab ${tab === 'myauto' ? 'active' : ''}`} onClick={() => setTab('myauto')}>myauto.ge</button>
+            {can('superadmin', 'admin', 'expert') && (
+              <button className={`tab ${tab === 'dealers' ? 'active' : ''}`} onClick={() => setTab('dealers')}>{lang === 'ka' ? 'დილერები' : 'Dealers'}</button>
+            )}
             {can('superadmin', 'admin') && (
               <button className={`tab ${tab === 'admin' ? 'active' : ''}`} onClick={() => setTab('admin')}>{t('navAdmin')}</button>
             )}
@@ -98,6 +102,8 @@ export default function App() {
         </main>
       ) : tab === 'myauto' ? (
         <MyautoPage />
+      ) : tab === 'dealers' && can('superadmin', 'admin', 'expert') ? (
+        <DealersPage />
       ) : (
         <AdminPage onSelectVin={setSelectedVin} />
       )}

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.invalid/schemas/assertion.schema.json",
+  "title": "X-Platform-Identity assertion (header and claims)",
+  "description": "What Nest signs and Python verifies. The extra rule exp = iat + 60 is checked by docs/contracts/check/validate.py, JSON Schema cannot say it.",
+  "type": "object",
+  "required": ["header", "claims"],
+  "additionalProperties": false,
+  "properties": {
+    "header": {
+      "type": "object",
+      "required": ["alg", "typ", "kid"],
+      "additionalProperties": false,
+      "properties": {
+        "alg": { "const": "ES256" },
+        "typ": { "const": "JWT" },
+        "kid": { "$ref": "common.schema.json#/$defs/kid" }
+      }
+    },
+    "claims": {
+      "type": "object",
+      "required": ["iss", "aud", "sub", "email", "role", "scopes", "rid", "iat", "exp", "kid"],
+      "additionalProperties": false,
+      "properties": {
+        "iss": { "const": "vin-nest" },
+        "aud": { "const": "vin-models" },
+        "sub": { "type": "string", "pattern": "^[0-9]{1,18}$", "description": "The user id from the users table, as a decimal string." },
+        "email": { "type": "string", "minLength": 3, "maxLength": 190 },
+        "role": { "$ref": "common.schema.json#/$defs/role" },
+        "scopes": {
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/scope" },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "rid": { "$ref": "common.schema.json#/$defs/requestId" },
+        "iat": { "type": "integer", "minimum": 1700000000 },
+        "exp": { "type": "integer", "minimum": 1700000000 },
+        "kid": { "$ref": "common.schema.json#/$defs/kid", "description": "Mirror of the header kid; the two must be equal." }
+      }
+    }
+  }
+}

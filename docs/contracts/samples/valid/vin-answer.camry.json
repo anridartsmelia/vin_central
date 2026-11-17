@@ -1,0 +1,60 @@
+{
+  "profile": {
+    "vin": "4T1BF1FK2EU336816", "found": true, "is_car": true,
+    "make": "Toyota", "model": "Camry", "year": 2014, "mileage_km": 193121, "damage": "FRONT END",
+    "sources_seen": ["copart", "nhtsa"],
+    "fields": { "make": { "name": "make", "value": "TOYOTA", "source": "nhtsa", "disputed": false, "claims": [{ "source": "nhtsa", "value": "TOYOTA", "observed_at": "2026-09-07T02:10:00Z" }] } }
+  },
+  "asof": "2026-09-30",
+  "snapshot": "2026-10-11T09-07Z",
+  "match": { "ok": true, "unit": "Camry [XV50]", "segment": "sedan", "reason": null },
+  "forecasts": { "volume": { "ok": true, "data": { "direction": "rising", "segment": "sedan", "change_pct": 4.1 }, "reason": null } },
+  "price_path": { "ok": true, "data": { "months": 12, "agrees_with_engine": true }, "reason": null },
+  "max_bid": {
+    "ok": true,
+    "data": {
+      "usable": true,
+      "max_bid": 1628,
+      "basis": "vinprice_champion",
+      "reference": {
+        "source": "price_engine", "label_code": "price_engine_reference", "issued": true,
+        "max_bid": 1401, "resale_central": null, "resale_low": null, "delta_pct": 16.2,
+        "coverage": { "covered": true, "code": null }
+      },
+      "validation": { "status": "validated", "rests_on": ["resale"], "unvalidated": [] },
+      "before_repair": 2128
+    },
+    "reason": null
+  },
+  "verdict": {
+    "call": "bid",
+    "headline": "Bid up to $1,628",
+    "headline_code": "bid_up_to",
+    "headline_vars": { "max": 1628, "current": null, "room": null },
+    "max_bid": 1628,
+    "current_bid": null,
+    "headroom": null,
+    "reasons": ["A car like this resells for about $6,410 in Rustavi when it is expected to sell (2027-04-15)."],
+    "reason_codes": [{ "code": "resale", "vars": { "v": 6410, "date": "2027-04-15", "basis": "sale" }, "text": "A car like this resells for about $6,410 in Rustavi when it is expected to sell (2027-04-15).", "text_lang": "en" }],
+    "risks": [
+      { "level": "note", "text": "Damage recorded: Front End.", "code": "damage", "vars": { "damage": "FRONT END" }, "text_lang": "en" }
+    ],
+    "repair_used": 500, "repair_source": "you entered it",
+    "resale": 6410, "source": "prices", "snapshot": "2026-10-11T09-07Z",
+    "lang": "en", "text_lang": "en",
+    "live_bid": { "present": false, "kind": "none", "amount_seen_usd": null, "source": null, "observed_at": null, "age_s": null, "age_state": "none", "max_age_h": 6, "auction_at": null, "auction_state": "unknown", "decision_use": "none" },
+    "validation": { "status": "validated", "rests_on": ["resale"], "unvalidated": [] }
+  },
+  "deal_validation": {
+    "status": "not_validated", "rests_on": ["resale", "auction"],
+    "unvalidated": [{ "target": "auction", "reason_code": "no_valid_split", "n_truth": 92, "n_splits": 0 }]
+  },
+  "meta": {
+    "contract": "answer/v1", "currency": "USD", "snapshot_set_id": 1, "snapshot": "2026-10-11T09-07Z",
+    "as_of": "2026-10-20", "data_as_of": "2026-09-30",
+    "data_dates": { "sales_through": "2026-09-30", "central_as_of": "2026-10-19", "copart_import": "2026-09-07", "iaai_import": "2026-07-26", "myauto_import": "2026-09-02" },
+    "freshness": { "status": "stale", "age_days": 20 },
+    "computed_at": "2026-10-20T10:00:09Z", "served_from": "computed",
+    "rid": "7b1f6c2e-4d0a-4c55-9a38-0f3d2b8e1a64"
+  }
+}

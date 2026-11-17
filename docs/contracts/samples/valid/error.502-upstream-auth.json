@@ -1,0 +1,1 @@
+{ "statusCode": 502, "error": "Bad Gateway", "message": "The price service rejected the platform's own identity. This is a platform fault, not a problem with your sign-in.", "code": "upstream_auth_failed", "rid": "7b1f6c2e-4d0a-4c55-9a38-0f3d2b8e1a64" }

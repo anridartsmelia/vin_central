@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>VIN Central</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#eceef6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#080a14" media="(prefers-color-scheme: dark)" />
+    <!-- Runtime config, regenerated from $API_BASE_URL when the container starts (DevOps's
+         docker-entrypoint.d/40-vin-config.sh). Must load before the bundle. -->
+    <script src="/config.js"></script>
+    <script>
+      // Before first paint: theme, language and Explain mode from ?theme= / ?lang= /
+      // ?explain= (page or hash query) or storage, so a dark or Georgian page never
+      // flashes light or English first, and <html lang> is right before any script of the
+      // app runs. Mirrors kit/theme.ts and kit/i18n. Storage is read as `vp.*` first and then
+      // as the old keys of the two apps this one replaces, because main.tsx migrates them
+      // only after this has run (kit/storage.ts MIGRATIONS).
+      (function () {
+        try {
+          var q = new URLSearchParams(location.search), h = location.hash, i = h.indexOf('?');
+          if (i >= 0) new URLSearchParams(h.slice(i + 1)).forEach(function (v, k) { q.set(k, v); });
+          var s = function () {
+            for (var n = 0; n < arguments.length; n++) {
+              try { var v = localStorage.getItem(arguments[n]); if (v !== null) return v; } catch (e) { return null; }
+            }
+            return null;
+          };
+          var t = q.get('theme') || s('vp.theme', 'demandlab.theme', 'vc.theme');
+          if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+          var l = q.get('lang') || s('vp.lang', 'demandlab.lang', 'vc.lang', 'vc.reportLang');
+          if (l !== 'en' && l !== 'ka' && l !== 'long') l = (navigator.language || '').indexOf('ka') === 0 ? 'ka' : 'en';
+          if (l === 'ka') document.documentElement.lang = 'ka';
+          if (q.get('explain') === '1' || s('vp.explain', 'demandlab.explain') === '1') {
+            document.documentElement.setAttribute('data-explain', '1');
+          }
+        } catch (e) { /* defaults are fine */ }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

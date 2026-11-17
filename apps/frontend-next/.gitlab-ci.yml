@@ -1,0 +1,13 @@
+include:
+  - project: root/DevOps
+    ref: 'feature/vault'
+    file: 'pipeline-templates/gitlab-ci-frontend-template.yml'
+
+variables:
+  INGRESS_HOST_TEST: "vin-central-test.caucasusauto.com"
+  INGRESS_HOST_PRODUCTION: "vin-central.caucasusauto.com"
+  APPLICATION_PORT: "3001"
+  # Vault KV v2: GET /v1/cai/data/<path>, secret key must be exactly ".env"
+  # (dotenv KEY=value body). These must be THIS app's paths, not another project's.
+  TEST_VAULT_PATH: "test/vin-central/frontend"
+  PROD_VAULT_PATH: "prod/vin-central/frontend"

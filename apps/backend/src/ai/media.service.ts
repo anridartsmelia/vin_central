@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type Anthropic from '@anthropic-ai/sdk';
 
@@ -19,7 +19,6 @@ const ALLOWED = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
  */
 @Injectable()
 export class AiMediaService {
-  private readonly logger = new Logger(AiMediaService.name);
   private readonly maxImages: number;
   private readonly maxBytes: number;
 

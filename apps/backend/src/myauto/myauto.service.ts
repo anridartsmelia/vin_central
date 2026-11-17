@@ -10,7 +10,7 @@ import { MyautoListing } from '../entities/myauto-listing.entity';
 import { RunsService } from '../runs/runs.service';
 import { WorkerJobsService } from '../workers/worker-jobs.service';
 
-const PER_PAGE = 30; // the API always returns 30; PerPage is ignored
+// The listing API always returns 30 items per page; its PerPage parameter is ignored.
 
 export interface SyncOptions {
   /** Stop after this many pages (safety cap for demos). */

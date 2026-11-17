@@ -27,7 +27,7 @@ export const setUnauthorizedHandler = (fn: () => void) => {
   onUnauthorized = fn;
 };
 
-async function req<T>(path: string, opts?: RequestInit): Promise<T> {
+export async function req<T>(path: string, opts?: RequestInit): Promise<T> {
   const token = tokenStore.get();
   let res: Response;
   try {

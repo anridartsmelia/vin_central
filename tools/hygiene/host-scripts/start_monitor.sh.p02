@@ -1,0 +1,13 @@
+#!/bin/bash
+# Restart the training monitor, killing only by PID so this script cannot match itself.
+cd ~/vin-demand-lab/backend || exit 1
+for pid in $(ps -eo pid,args | awk '$2 ~ /python/ && $0 ~ /-m demandlab[.]monitor/ {print $1}'); do kill "$pid"; done
+sleep 1
+setsid nohup .venv/bin/python -m demandlab.monitor --port 8600 --host 127.0.0.1 > ~/monitor.log 2>&1 < /dev/null &
+sleep 4
+ps -eo pid,args | awk '$2 ~ /python/ && $0 ~ /-m demandlab[.]/ {print substr($0,1,90)}'
+curl -s --max-time 10 http://127.0.0.1:8600/api/overview | python3 -c '
+import json,sys; d=json.load(sys.stdin); p=d["pace"]
+print("card", d["card"], "| pct", p["percent"], "| eta_h", round(p["eta_seconds"]/3600,2), "| done", p["done_approaches"], "/", p["total_approaches"])
+print("gpu peak", d["gpu"]["peak"])
+print("runs skipped/failed:", [(r["kind"], r["skipped"], r["failed"]) for r in d["runs"][:4]])'

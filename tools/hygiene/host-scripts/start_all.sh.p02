@@ -1,0 +1,24 @@
+#!/bin/bash
+# Start every VIN Intelligence app on this host, bound to 127.0.0.1 (P0.2: the Nest API now too, via HOST).
+# The laptop reaches them through one ssh tunnel per port (see tunnels.sh on the laptop),
+# so every URL stays http://localhost:<port> exactly as before.
+export PATH=~/envs/apps/bin:$PATH
+L=~/logs; mkdir -p $L
+up() { ss -ltn 2>/dev/null | grep -qE "[:.]$1 "; }
+run() {  # name port dir cmd...
+  local name=$1 port=$2 dir=$3; shift 3
+  if up $port; then echo "  ok      $name :$port (already running)"; return; fi
+  (cd "$dir" && setsid nohup "$@" > $L/$name.log 2>&1 < /dev/null &)
+  for i in $(seq 1 60); do up $port && break; sleep 1; done
+  up $port && echo "  started $name :$port" || echo "  FAILED  $name :$port (see $L/$name.log)"
+}
+pg_ctl -D ~/pgdata -l $L/postgres.log status >/dev/null 2>&1 || pg_ctl -D ~/pgdata -l $L/postgres.log start -w >/dev/null
+up 5432 && echo "  ok      postgres :5432" || echo "  FAILED  postgres"
+run vin-central-api 3001 ~/VIN-Intelligence-Platform-Docs/apps/backend env HOST=127.0.0.1 node dist/main.js
+run vin-central-web 5190 ~/VIN-Intelligence-Platform-Docs/apps/frontend npx vite --host 127.0.0.1 --port 5190 --strictPort
+run demandlab-api   8099 ~/vin-demand-lab backend/.venv/bin/uvicorn demandlab.api:app --app-dir backend --host 127.0.0.1 --port 8099 --log-level warning
+run demandlab-web   5173 ~/vin-demand-lab/frontend npx vite --host 127.0.0.1 --port 5173 --strictPort
+run vinoracle-api   8110 ~/vin-oracle/backend env DEMAND_LAB_HOME=$HOME/vin-demand-lab/backend $HOME/vin-demand-lab/backend/.venv/bin/uvicorn vinoracle.api:app --host 127.0.0.1 --port 8110 --log-level warning
+run vinoracle-web   5180 ~/vin-oracle/frontend npx vite --host 127.0.0.1 --port 5180 --strictPort
+up 8600 && echo "  ok      training monitor :8600" || bash ~/start_monitor.sh | head -1
+pgrep -f "^bash /home/anri/watchdog[.]sh" >/dev/null || (setsid nohup bash ~/watchdog.sh > /dev/null 2>&1 < /dev/null &); echo "  ok      watchdog"

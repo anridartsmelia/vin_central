@@ -1,11 +1,12 @@
 """vinworker CLI.
 
-    vinworker start [--workers N] [--once] [--schedule "src=min,…"]
+    vinworker start [--workers N] [--once] [--schedule "src=min,…"] [--dry-run]
     vinworker trigger SOURCE [--vin …] [--max-pages …] [--arg k=v] [--wait]
     vinworker run SOURCE [--vin …] [--max-pages …] [--headful]   (local, no queue)
     vinworker jobs [--limit N]
     vinworker sources
     vinworker health
+    vinworker capabilities
 """
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ from typing import List, Optional
 
 from . import __version__
 from .backend import BackendClient, BackendError
-from .config import Settings
+from .config import Settings, check_dry_run_target
 from .log import setup as setup_logging
 
 TERMINAL_STATUSES = {"success", "error", "cancelled"}
@@ -51,21 +52,23 @@ def _explain_missing_token(cfg: Settings) -> None:
     from .config import env_file_candidates
 
     used = getattr(Settings, "env_file_used", None)
-    print("ERROR: WORKER_TOKEN is not set — the worker cannot authenticate.\n", file=sys.stderr)
+    print("ERROR: neither SERVICE_TOKEN nor WORKER_TOKEN is set — the worker cannot authenticate.\n", file=sys.stderr)
     if used:
         print(f"  Loaded an env file from: {used}", file=sys.stderr)
-        print("  ...but it did not define WORKER_TOKEN.\n", file=sys.stderr)
+        print("  ...but it did not define SERVICE_TOKEN (or the legacy WORKER_TOKEN).\n", file=sys.stderr)
     else:
         print("  No .env file was found. Looked in:", file=sys.stderr)
         for p in env_file_candidates(Path(cfg.home)):
             print(f"    - {p}", file=sys.stderr)
         print(file=sys.stderr)
     print("  Fix by either:", file=sys.stderr)
-    print("    * setting WORKER_TOKEN as an environment variable (preferred in", file=sys.stderr)
+    print("    * setting SERVICE_TOKEN as an environment variable (preferred in", file=sys.stderr)
     print("      Kubernetes: envFrom a Secret), or", file=sys.stderr)
     print("    * mounting the .env at one of the paths above, or", file=sys.stderr)
     print("    * pointing ENV_FILE at wherever it is mounted.\n", file=sys.stderr)
-    print("  It must match the backend's WORKER_TOKEN exactly.", file=sys.stderr)
+    print("  SERVICE_TOKEN is the token of the backend's worker-scrape client (scope worker:claim).", file=sys.stderr)
+    print("  WORKER_TOKEN is the old shared token; the backend accepts it only while WORKER_TOKEN_LEGACY=true.",
+          file=sys.stderr)
 
 
 def _print_job(job: dict) -> None:
@@ -80,7 +83,7 @@ def _print_job(job: dict) -> None:
 # ---------------------------------------------------------------- commands
 
 def cmd_start(cfg: Settings, opts: argparse.Namespace) -> int:
-    if not cfg.worker_token:
+    if cfg.auth_scheme == "none":
         _explain_missing_token(cfg)
         return 1
 
@@ -134,7 +137,11 @@ def cmd_run(cfg: Settings, opts: argparse.Namespace) -> int:
     """Run a scraper locally, right now — no queue, no backend ingest."""
     from .handlers import registry
 
-    sources = registry()
+    if cfg.dry_run:
+        from .dryrun import registry as dry_registry
+        sources = dry_registry()
+    else:
+        sources = registry()
     if opts.source not in sources:
         print(f"unknown source '{opts.source}' — try: {', '.join(sources)}", file=sys.stderr)
         return 2
@@ -190,11 +197,23 @@ def cmd_health(cfg: Settings, _opts: argparse.Namespace) -> int:
         return 1
     try:
         backend.jobs(limit=1)
-        print("worker token accepted")
+        print(f"credential accepted ({cfg.auth_scheme}: "
+              f"{'X-Service-Token' if cfg.auth_scheme == 'service' else 'legacy X-Worker-Token'})")
         return 0
     except BackendError as e:
-        print(f"worker token REJECTED ({e})")
+        print(f"credential REJECTED ({e})")
         return 1
+
+
+def cmd_capabilities(cfg: Settings, _opts: argparse.Namespace) -> int:
+    """What this worker would advertise on a claim. Offline: nothing is sent."""
+    print(f"worker id     {cfg.worker_id}")
+    print(f"queue         {cfg.queue}")
+    print(f"capabilities  {','.join(cfg.capabilities)}")
+    print(f"lease         {cfg.lease_seconds}s, heartbeat every {cfg.heartbeat_seconds:g}s")
+    print(f"credential    {cfg.auth_scheme}")
+    print(f"dry run       {'yes (nothing is scraped)' if cfg.dry_run else 'no'}")
+    return 0
 
 
 # ------------------------------------------------------------------ parser
@@ -209,6 +228,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--workers", type=int, help="parallel worker processes (default $WORKERS or 1)")
     p.add_argument("--once", action="store_true", help="process at most one job, then exit (CronJob mode)")
     p.add_argument("--schedule", help='local interval scheduler, e.g. "myauto=60,copart=1440"')
+    p.add_argument("--dry-run", action="store_true",
+                   help="claim and complete jobs without scraping (stage; loopback backend only; same as DRY_RUN=true)")
     p.set_defaults(fn=cmd_start)
 
     for name, fn, help_ in (("trigger", cmd_trigger, "enqueue a job on the backend queue"),
@@ -224,6 +245,7 @@ def build_parser() -> argparse.ArgumentParser:
         else:
             p.add_argument("--headful", action="store_true", help="show the browser window")
             p.add_argument("--no-save", action="store_true", help="don't write the payload JSON to data/")
+            p.add_argument("--dry-run", action="store_true", help="use the dry-run handler (nothing is scraped)")
         p.set_defaults(fn=fn)
 
     p = sub.add_parser("jobs", help="list recent jobs")
@@ -232,6 +254,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("sources", help="list available scrape sources").set_defaults(fn=cmd_sources)
     sub.add_parser("health", help="check backend reachability + token").set_defaults(fn=cmd_health)
+    sub.add_parser("capabilities", help="print what this worker would advertise on a claim (offline)"
+                   ).set_defaults(fn=cmd_capabilities)
 
     p = sub.add_parser("healthcheck", help="liveness probe: heartbeat file freshness")
     p.add_argument("--max-age", type=int, default=300, help="seconds before stale (default 300)")
@@ -241,15 +265,22 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Optional[List[str]] = None) -> int:
     opts = build_parser().parse_args(argv)
-    cfg = Settings.from_env()
-    # CLI flags override env.
-    overrides = {}
-    if getattr(opts, "workers", None):
-        overrides["workers"] = max(1, opts.workers)
-    if getattr(opts, "schedule", None):
-        overrides["schedules"] = opts.schedule
-    if overrides:
-        cfg = Settings(**{**cfg.__dict__, **overrides})
+    try:
+        cfg = Settings.from_env()
+        # CLI flags override env.
+        overrides = {}
+        if getattr(opts, "workers", None):
+            overrides["workers"] = max(1, opts.workers)
+        if getattr(opts, "schedule", None):
+            overrides["schedules"] = opts.schedule
+        if getattr(opts, "dry_run", False):
+            check_dry_run_target(cfg.backend_url)
+            overrides["dry_run"] = True
+        if overrides:
+            cfg = Settings(**{**cfg.__dict__, **overrides})
+    except ValueError as e:  # ConfigError, CapabilityError: the environment asks for something that is refused
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 2
 
     try:
         return opts.fn(cfg, opts)

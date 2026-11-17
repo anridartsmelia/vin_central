@@ -1,0 +1,8 @@
+{
+  "call": "bid", "headline": "Bid up to $1,628", "headline_code": "bid_up_to", "headline_vars": { "max": 1628, "current": null, "room": null },
+  "max_bid": 1628, "current_bid": null, "headroom": null,
+  "reasons": [], "reason_codes": [], "risks": [],
+  "repair_used": 500, "repair_source": "you entered it", "resale": 6410, "source": "prices", "snapshot": "2026-10-11T09-07Z", "lang": "en", "text_lang": "en",
+  "live_bid": { "present": false, "kind": "none", "amount_seen_usd": null, "source": null, "observed_at": null, "age_s": null, "age_state": "none", "max_age_h": 6, "auction_at": null, "auction_state": "unknown", "decision_use": "none" },
+  "validation": { "status": "not_validated", "rests_on": ["resale", "auction"] }
+}

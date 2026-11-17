@@ -1,0 +1,2 @@
+{ "header": { "alg": "ES256", "typ": "JWT", "kid": "vin-nest-202610" },
+  "claims": { "iss": "vin-nest", "aud": "vin-models", "sub": "17", "email": "expert@example.invalid", "role": "expert", "scopes": ["models:read", "vin:read", "ops:run"], "rid": "7b1f6c2e-4d0a-4c55-9a38-0f3d2b8e1a64", "iat": 1792490400, "exp": 1792490460, "kid": "vin-nest-202610" } }

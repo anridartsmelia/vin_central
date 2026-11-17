@@ -1,0 +1,13 @@
+{
+  "contract": "answer/v1",
+  "currency": "USD",
+  "snapshot_set_id": 1,
+  "snapshot": "2026-10-11T09-07Z",
+  "as_of": "2026-10-20",
+  "data_as_of": "2026-09-30",
+  "data_dates": { "sales_through": "2026-09-30", "central_as_of": "2026-10-19", "copart_import": "2026-09-07", "iaai_import": "2026-07-26", "myauto_import": "2026-09-02" },
+  "freshness": { "status": "stale", "age_days": 20 },
+  "computed_at": "2026-10-20T10:00:09Z",
+  "served_from": "computed",
+  "rid": "7b1f6c2e-4d0a-4c55-9a38-0f3d2b8e1a64"
+}

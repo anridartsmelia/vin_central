@@ -1,7 +1,8 @@
-import { Body, Controller, HttpCode, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
 import { IsString, Length, Matches } from 'class-validator';
 import { CollectionService } from './collection.service';
 import { AuthUser, CurrentUser } from '../auth/decorators';
+import { collectStatus } from '../common/demo-paid-off';
 
 class CollectVinDto {
   @IsString()
@@ -13,6 +14,15 @@ class CollectVinDto {
 @Controller('collect')
 export class CollectionController {
   constructor(private readonly collection: CollectionService) {}
+
+  /**
+   * GET /api/collect/status - which collection sources this instance can run (any signed-in role), so the web app can
+   * disable paid and scrape buttons before anyone clicks. Only whether a key is set, never its value.
+   */
+  @Get('status')
+  status() {
+    return collectStatus();
+  }
 
   /**
    * POST /api/collect/vin?force=true

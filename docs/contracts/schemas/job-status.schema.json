@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.invalid/schemas/job-status.schema.json",
+  "title": "GET /api/jobs/{id}",
+  "description": "One job as ops.v_jobs shows it, the same shape for ops.job rows and legacy scrape_jobs rows.",
+  "type": "object",
+  "required": ["id", "kind", "status", "created_at", "attempts", "rid"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^[js][0-9]{1,18}$", "description": "ops.v_jobs_api.public_id: j<n> for an ops.job row, s<n> for a legacy scrape job. The two numbering sequences both start at 1, so a bare number is ambiguous." },
+    "kind": { "type": "string", "pattern": "^[a-z][a-z0-9_.]{2,47}$" },
+    "queue": { "enum": ["estimate", "batch", "gpu", "scrape"] },
+    "status": { "enum": ["pending", "running", "succeeded", "failed", "cancelled"] },
+    "dead_letter": { "type": "boolean", "description": "True when retries are exhausted; status is then failed." },
+    "skipped": { "type": "boolean", "description": "True when the job had nothing to do; status is then succeeded." },
+    "attempts": { "type": "integer", "minimum": 0 },
+    "max_attempts": { "type": "integer", "minimum": 1 },
+    "created_at": { "$ref": "common.schema.json#/$defs/isoDateTime" },
+    "started_at": { "oneOf": [{ "$ref": "common.schema.json#/$defs/isoDateTime" }, { "type": "null" }] },
+    "finished_at": { "oneOf": [{ "$ref": "common.schema.json#/$defs/isoDateTime" }, { "type": "null" }] },
+    "eta_s": { "type": ["integer", "null"], "minimum": 0 },
+    "queue_position": { "type": ["integer", "null"], "minimum": 0 },
+    "progress": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "fraction": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "step": { "$ref": "common.schema.json#/$defs/code" }
+      }
+    },
+    "result_url": { "type": ["string", "null"], "pattern": "^/api/", "description": "Set when status is succeeded and the job came from a route that can be repeated." },
+    "error": {
+      "type": ["object", "null"],
+      "required": ["code", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "$ref": "common.schema.json#/$defs/jobErrorCode" },
+        "message": { "type": "string" },
+        "retryable": { "type": "boolean" }
+      }
+    },
+    "requested_by": { "type": ["string", "null"], "description": "Email of the requester. Shown to admin and above only; null for others." },
+    "rid": { "$ref": "common.schema.json#/$defs/requestId" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "failed" } }, "required": ["status"] },
+      "then": { "required": ["error"], "properties": { "error": { "type": "object" } } }
+    },
+    {
+      "if": { "properties": { "status": { "const": "succeeded" } }, "required": ["status"] },
+      "then": { "required": ["finished_at"], "properties": { "finished_at": { "type": "string" } } }
+    }
+  ]
+}

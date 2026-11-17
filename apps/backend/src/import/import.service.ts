@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
@@ -18,7 +18,6 @@ function toInt(v: unknown): number | null {
 
 @Injectable()
 export class ImportService {
-  private readonly logger = new Logger(ImportService.name);
   private readonly dataDir: string;
 
   constructor(

@@ -1,0 +1,5 @@
+{
+  "usable": true, "max_bid": 2020, "basis": "vinprice_champion",
+  "reference": { "source": "price_engine", "label_code": "price_engine_reference", "issued": false, "max_bid": null, "delta_pct": null, "coverage": { "covered": false, "code": "thin_data" } },
+  "validation": { "status": "validated", "rests_on": ["resale"], "unvalidated": [] }
+}
