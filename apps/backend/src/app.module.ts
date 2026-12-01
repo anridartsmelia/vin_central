@@ -44,6 +44,7 @@ import { GatewayModule } from './gateway/gateway.module';              // /api/m
 import { SchedulerModule } from './scheduler/scheduler.module';        // leader lock, pipelines, retention, AI sweep
 import { ReportsModule } from './reports/reports.module';              // the VIN report (/api/reports, ops.vin_report)
 import { AssistantModule } from './assistant/assistant.module';        // the chat assistant (/api/assistant, ops.assistant_*)
+import { ExpertiseModule } from './expertise/expertise.module';      // the expertise app (/api/expertise, ops.expertise_*)
 
 @Module({
   imports: [
@@ -99,6 +100,7 @@ import { AssistantModule } from './assistant/assistant.module';        // the ch
     SchedulerModule,
     ReportsModule,
     AssistantModule,
+    ExpertiseModule,
   ],
   providers: [
     // One error body for every route (docs/contracts/error-and-states.md section 1).

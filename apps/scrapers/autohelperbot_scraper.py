@@ -12,6 +12,8 @@ Flow:
 Usage:
     python autohelperbot_scraper.py               # auth only
     python autohelperbot_scraper.py <VIN>         # auth + scrape that VIN
+
+Exit codes: 0 done, 1 credentials missing, 2 timeout, 3 other error, 4 AutoHelperBot has no lot for the VIN.
 """
 
 import os
@@ -242,6 +244,42 @@ def _pairs_between(text: str, start: str, ends: list) -> dict:
     return out
 
 
+class LotNotFound(RuntimeError):
+    """The search worked and AutoHelperBot answered that it has no lot for this VIN.
+
+    An answer, not a fault: the site was reached, the account was signed in, the search ran. A car that is too new or
+    was never sold at a US auction is simply not there (yet). Subclasses RuntimeError so a caller that only knows
+    "the scrape raised" still treats it as before; callers that know better catch it and report "not found".
+    """
+
+    def __init__(self, vin: str, url: str):
+        super().__init__(f"AutoHelperBot has no lot for {vin} (no lot was found; url={url}).")
+        self.vin = vin
+        self.url = url
+
+
+# The sentence AutoHelperBot's English search page shows when the VIN matches no lot:
+# "Unfortunately, no lot was found in our database by your search criteria."
+NO_LOT_RE = re.compile(r"no lot was found", re.I)
+
+
+def search_outcome(url: str, text: str) -> str:
+    """What a page reached by the VIN search means: 'detail' (the car's page), 'not_found' (the search page saying it
+    has no lot) or 'unknown' (anything else: a list of lots, a changed layout, an error page)."""
+    if "/car/" in (url or ""):
+        return "detail"
+    if NO_LOT_RE.search(text or ""):
+        return "not_found"
+    return "unknown"
+
+
+def _page_text(page) -> str:
+    try:
+        return page.inner_text("body") or ""
+    except Exception:
+        return ""
+
+
 def search_and_scrape(page, vin: str) -> dict:
     log("Opening home and searching the VIN...")
     page.goto(BASE_URL + "/en", wait_until="domcontentloaded")
@@ -258,7 +296,18 @@ def search_and_scrape(page, vin: str) -> dict:
         page.wait_for_timeout(4000)
     page.wait_for_timeout(1200)
 
-    if "/car/" not in page.url:
+    # The "no lot" sentence is rendered after the search page loads; give it a few seconds before calling the page
+    # unknown.
+    outcome = search_outcome(page.url, _page_text(page))
+    deadline = time.time() + 6
+    while outcome == "unknown" and time.time() < deadline:
+        page.wait_for_timeout(500)
+        outcome = search_outcome(page.url, _page_text(page))
+
+    if outcome == "not_found":
+        log(f"AutoHelperBot has no lot for {vin} ({page.url}).")
+        raise LotNotFound(vin, page.url)
+    if outcome != "detail":
         capture_debug(page, "no_detail")
         raise RuntimeError(f"Search did not reach a car detail page (url={page.url}).")
 
@@ -358,6 +407,9 @@ def main() -> int:
                 f"{len(data['photos'])} photos. -> {path}"
             )
             return 0
+        except LotNotFound as e:
+            log(f"Not found: {e}")
+            return 4
         except PWTimeout as e:
             log(f"Timeout: {e}")
             capture_debug(page, "timeout")

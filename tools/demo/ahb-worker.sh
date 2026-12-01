@@ -2,7 +2,8 @@
 # tools/demo/ahb-worker.sh start|stop|status|health|run <vinworker args> - the AutoHelperBot scrape worker of the DEMO. RUNS ON THE HOST ONLY.
 # The demo's counterpart of ~/platform/scrapers/ahb-worker-3103.sh (stage). It takes the jobs the demo's AutoHelperBot buttons queue
 # (scrapers.sh on first). Not restarted after a reboot or a crash, and down.sh does not stop it: run start / stop yourself.
-#   code      vinworker + autohelperbot_scraper.py of the stage release the active demo release was frozen from (RELEASE.txt from=)
+#   code      vinworker + autohelperbot_scraper.py of the stage release the active demo release was frozen from (RELEASE.txt from=),
+#             or of the stage release set with `ahb-worker.sh code <label>` (AHB_CODE in features.env; `code clear` goes back)
 #   python    the live scrapers venv (same requirements; playwright + chromium already there)
 #   sign-in   AUTOHELPERBOT_EMAIL/PASSWORD from the live scrapers .env (ENV_FILE); never printed
 #   backend   the demo Nest on loopback (127.0.0.1:<port> on a loopback bind, else the 127.0.0.1:8188 listener); SERVICE_TOKEN =
@@ -23,8 +24,12 @@ backend_url() {
 
 setup_env() {
   local rel tok
-  rel=$(sed -n 's/^from=//p' "$DEMO_CURRENT/RELEASE.txt" | head -1)
-  [ -n "$rel" ] && [ -d "$rel/apps/scrapers/vinworker" ] || die "no vinworker in '${rel}' (the stage release the demo was frozen from)"
+  # The scraper code: the stage release named by AHB_CODE (environment, else features.env, set with `code <label>`), else the
+  # stage release the demo was frozen from. The worker protocol is the same in both, so a newer scraper can serve the demo.
+  rel=${AHB_CODE:-$(feat_get AHB_CODE "")}
+  [ -n "$rel" ] || rel=$(sed -n 's/^from=//p' "$DEMO_CURRENT/RELEASE.txt" | head -1)
+  [ -n "$rel" ] && [ -d "$rel/apps/scrapers/vinworker" ] || die "no vinworker in '${rel}' (AHB_CODE, or the stage release the demo was frozen from)"
+  echo "scraper code: $rel"
   [ -x "$LIVE/.venv/bin/python" ] || die "no scrapers venv at $LIVE/.venv"
   [ "$(stat -c %a "$ENV_TOKENS")" = 600 ] || die "$ENV_TOKENS must be mode 600"
   tok=$(sed -n 's/^SERVICE_TOKEN_WORKER_SCRAPE=//p' "$ENV_TOKENS" | head -1 | tr -d '\r"')
@@ -59,5 +64,16 @@ case "${1:-}" in
     alive && echo "running pid $(cat "$PIDF")" || echo "not running"; tail -5 "$LOGF" 2>/dev/null ;;
   health) setup_env; exec "$LIVE/.venv/bin/python" -m vinworker health ;;
   run)    setup_env; shift; exec "$LIVE/.venv/bin/python" -m vinworker "$@" ;;
-  *) echo "usage: $0 start|stop|status|health|run <vinworker args>"; exit 2 ;;
+  code)   # code <stage release label> | code clear : which scraper code the worker runs (takes effect on the next start)
+    lbl=${2:-}; tmp=$(mktemp)
+    [ -f "$DEMO_FEATURES" ] && grep -v '^AHB_CODE=' "$DEMO_FEATURES" > "$tmp"
+    if [ "$lbl" != clear ]; then
+      echo "$lbl" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' || { rm -f "$tmp"; die "usage: $0 code <stage release label>|clear"; }
+      d=$PLATFORM/releases/$lbl/platform
+      [ -d "$d/apps/scrapers/vinworker" ] || { rm -f "$tmp"; die "no vinworker in $d"; }
+      echo "AHB_CODE=$d" >> "$tmp"
+    fi
+    cat "$tmp" > "$DEMO_FEATURES"; rm -f "$tmp"
+    echo "scraper code: $([ "$lbl" = clear ] && echo "the demo's own release" || echo "$d") (restart the worker: stop, start)" ;;
+  *) echo "usage: $0 start|stop|status|health|run <vinworker args>|code <label>|clear"; exit 2 ;;
 esac

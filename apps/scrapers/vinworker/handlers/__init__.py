@@ -1,13 +1,14 @@
 """Source registry: one handler per scrape source.
 
 A handler is `run(args, cfg) -> JobOutput`. `result` is the small summary
-stored on the job row; `payload` is what the backend ingests into the DB.
-Names must match the backend's SCRAPE_SOURCES.
+stored on the job row; `payload` is what the backend ingests into the DB
+(None: nothing to ingest). `message` is the job's one-line outcome; None
+means "ok". Names must match the backend's SCRAPE_SOURCES.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict
+from typing import Any, Callable, Dict, Optional
 
 from ..config import Settings
 
@@ -16,6 +17,7 @@ from ..config import Settings
 class JobOutput:
     result: dict = field(default_factory=dict)
     payload: Any = None
+    message: Optional[str] = None
 
 
 @dataclass(frozen=True)

@@ -77,7 +77,14 @@ export class CollectionService {
    *  - Otherwise: queues the work on a worker pool and returns `pending` so the
    *    caller can poll /vehicles/:vin/status (the dashboard does this already).
    */
-  async submitVin(vinRaw: string, force = false, userId?: number, userEmail?: string) {
+  async submitVin(
+    vinRaw: string,
+    force = false,
+    userId?: number,
+    userEmail?: string,
+    /** Sources to ask again although something is held for them (the expertise app's "check again"); `force` = all. */
+    forceSources: readonly string[] = [],
+  ) {
     const vin = vinRaw.trim().toUpperCase();
     await this.provenance.ensureVehicle(vin);
     await this.gathering.recordLookup(userId, vin);
@@ -88,7 +95,7 @@ export class CollectionService {
     //    means every per-VIN source has been asked, not just the two fast ones:
     //    a VIN that stopped after API Auctions and NHTSA is exactly the VIN an
     //    assessment must not be run on.
-    if (held.all && !force) {
+    if (held.all && !force && !forceSources.length) {
       const status = await this.gathering.statusFor(vin);
       const stored = await this.vehiclesService.getByVin(vin);
       return {
@@ -117,7 +124,7 @@ export class CollectionService {
     const { position } = this.queue.enqueue({
       key: vin,
       pool: 'api',
-      run: () => this.collectVin(vin, force, userId, userEmail).catch(() => undefined),
+      run: () => this.collectVin(vin, force, userId, userEmail, forceSources).catch(() => undefined),
     });
 
     return {
@@ -138,8 +145,16 @@ export class CollectionService {
    *  - KIR-9: the lookup is recorded against the requesting user.
    *  - DEDUP: a source is skipped when it already has data, unless `force`.
    */
-  async collectVin(vinRaw: string, force = false, userId?: number, userEmail?: string) {
+  async collectVin(
+    vinRaw: string,
+    force = false,
+    userId?: number,
+    userEmail?: string,
+    /** Sources to ask again although something is held for them; `force` = all of them. */
+    forceSources: readonly string[] = [],
+  ) {
     const vin = vinRaw.trim().toUpperCase();
+    const again = (source: (typeof VIN_SOURCES)[number]) => force || forceSources.includes(source);
     const run = await this.runs.start('collect_vin', vin);
     const outcome: Record<(typeof VIN_SOURCES)[number], Outcome> = {
       apiauctions: 'cached',
@@ -158,7 +173,7 @@ export class CollectionService {
 
       // FAST PATH: everything is already in our DB and no refresh was asked
       // for — serve stored data, don't touch the sources at all.
-      if (held.all && !force) {
+      if (held.all && !force && !forceSources.length) {
         const status = await this.gathering.statusFor(vin);
         await this.runs.finish(run, 'skipped', 'served from database (no fetch)', outcome);
         const stored = await this.vehiclesService.getByVin(vin);
@@ -177,7 +192,7 @@ export class CollectionService {
           {
             source: 'apiauctions',
             run: async () => {
-              if (existingApi && !force) {
+              if (existingApi && !again('apiauctions')) {
                 outcome.apiauctions = 'cached';
                 return SKIPPED;
               }
@@ -204,7 +219,7 @@ export class CollectionService {
           {
             source: 'nhtsa',
             run: async () => {
-              if (existingNhtsa && !force) {
+              if (existingNhtsa && !again('nhtsa')) {
                 outcome.nhtsa = 'cached';
                 return SKIPPED;
               }
@@ -233,14 +248,14 @@ export class CollectionService {
             // minutes; retrying a timeout buys the same report twice.
             retries: 0,
             run: async () => {
-              if (held.carfax && !force) {
+              if (held.carfax && !again('carfax')) {
                 outcome.carfax = 'cached';
                 return SKIPPED;
               }
               // Throws on no-report, timeout or a reached spend cap — and the
               // service records the attempt either way, which is what lets the
               // assessment gate tell "CarFax has nothing" from "never asked".
-              await this.carfax.collect(vin, force, userEmail);
+              await this.carfax.collect(vin, again('carfax'), userEmail);
               outcome.carfax = 'fetched';
             },
           },
@@ -248,7 +263,7 @@ export class CollectionService {
             source: 'autohelperbot',
             retries: 0,
             run: async () => {
-              if (held.autohelperbot && !force) {
+              if (held.autohelperbot && !again('autohelperbot')) {
                 outcome.autohelperbot = 'cached';
                 return SKIPPED;
               }
@@ -256,7 +271,7 @@ export class CollectionService {
               // worker would take it. The step fails at once with the reason, so the VIN ends `partial` and the AI
               // readiness gate counts AutoHelperBot as asked (degraded), instead of a scrape_jobs row left pending.
               if (!scrapersOn()) throw new Error(AHB_OFF_MESSAGE);
-              await this.collectAutohelperbot(vin, force);
+              await this.collectAutohelperbot(vin, again('autohelperbot'));
               outcome.autohelperbot = 'fetched';
             },
           },

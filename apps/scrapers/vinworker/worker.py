@@ -111,7 +111,8 @@ class Worker:
 
         if failure is None:
             try:
-                self.backend.complete(jid, wid, ok=True, message="ok" if not cfg.dry_run else "dry run: nothing scraped",
+                self.backend.complete(jid, wid, ok=True,
+                                      message=(out.message or "ok") if not cfg.dry_run else "dry run: nothing scraped",
                                       result=out.result, payload=out.payload, source=source, lease_token=lease.token)
                 log.info("job #%s done: %s", jid, out.result)
                 return True

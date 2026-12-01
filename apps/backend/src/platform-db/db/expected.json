@@ -482,6 +482,361 @@
           ],
           "triggers": []
         },
+        "expertise_check": {
+          "kind": "table",
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('ops.expertise_check_id_seq'::regclass)",
+              "identity": false
+            },
+            {
+              "name": "vin",
+              "type": "text",
+              "nullable": false,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "status",
+              "type": "text",
+              "nullable": false,
+              "default": "'collecting'::text",
+              "identity": false
+            },
+            {
+              "name": "vehicle",
+              "type": "text",
+              "nullable": true,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "guarantee",
+              "type": "jsonb",
+              "nullable": true,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "damage",
+              "type": "jsonb",
+              "nullable": true,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "photo_urls",
+              "type": "jsonb",
+              "nullable": false,
+              "default": "'[]'::jsonb",
+              "identity": false
+            },
+            {
+              "name": "photos_note",
+              "type": "text",
+              "nullable": true,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "error",
+              "type": "text",
+              "nullable": true,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "model",
+              "type": "text",
+              "nullable": true,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "prompt_sha",
+              "type": "text",
+              "nullable": true,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "input_tokens",
+              "type": "integer",
+              "nullable": false,
+              "default": "0",
+              "identity": false
+            },
+            {
+              "name": "output_tokens",
+              "type": "integer",
+              "nullable": false,
+              "default": "0",
+              "identity": false
+            },
+            {
+              "name": "cost_cents",
+              "type": "integer",
+              "nullable": false,
+              "default": "0",
+              "identity": false
+            },
+            {
+              "name": "requested_by",
+              "type": "integer",
+              "nullable": false,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "requested_email",
+              "type": "text",
+              "nullable": false,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "created_at",
+              "type": "timestamp with time zone",
+              "nullable": false,
+              "default": "now()",
+              "identity": false
+            },
+            {
+              "name": "updated_at",
+              "type": "timestamp with time zone",
+              "nullable": false,
+              "default": "now()",
+              "identity": false
+            },
+            {
+              "name": "first_answer_at",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "finished_at",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "error_code",
+              "type": "text",
+              "nullable": true,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "previous_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "answer_from",
+              "type": "bigint",
+              "nullable": true,
+              "default": null,
+              "identity": false
+            }
+          ],
+          "constraints": [
+            "expertise_check_pkey: PRIMARY KEY (id)",
+            "expertise_check_status_check: CHECK ((status = ANY (ARRAY['collecting'::text, 'assessing'::text, 'photos'::text, 'done'::text, 'error'::text])))",
+            "expertise_check_vin_check: CHECK ((vin ~ '^[A-Z0-9]{6,17}$'::text))"
+          ],
+          "indexes": [
+            "expertise_check_one_open_per_vin: CREATE UNIQUE INDEX expertise_check_one_open_per_vin ON ops.expertise_check USING btree (vin) WHERE (status = ANY (ARRAY['collecting'::text, 'assessing'::text, 'photos'::text]))",
+            "expertise_check_open_idx: CREATE INDEX expertise_check_open_idx ON ops.expertise_check USING btree (status) WHERE (status = ANY (ARRAY['collecting'::text, 'assessing'::text, 'photos'::text]))",
+            "expertise_check_pkey: CREATE UNIQUE INDEX expertise_check_pkey ON ops.expertise_check USING btree (id)",
+            "expertise_check_vin_idx: CREATE INDEX expertise_check_vin_idx ON ops.expertise_check USING btree (vin, id DESC)"
+          ],
+          "triggers": []
+        },
+        "expertise_feedback": {
+          "kind": "table",
+          "columns": [
+            {
+              "name": "check_id",
+              "type": "bigint",
+              "nullable": false,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "user_id",
+              "type": "integer",
+              "nullable": false,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "user_email",
+              "type": "text",
+              "nullable": false,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "wrong",
+              "type": "jsonb",
+              "nullable": false,
+              "default": "'[]'::jsonb",
+              "identity": false
+            },
+            {
+              "name": "created_at",
+              "type": "timestamp with time zone",
+              "nullable": false,
+              "default": "now()",
+              "identity": false
+            },
+            {
+              "name": "updated_at",
+              "type": "timestamp with time zone",
+              "nullable": false,
+              "default": "now()",
+              "identity": false
+            }
+          ],
+          "constraints": [
+            "expertise_feedback_check_id_fkey: FOREIGN KEY (check_id) REFERENCES ops.expertise_check(id) ON DELETE CASCADE",
+            "expertise_feedback_pkey: PRIMARY KEY (check_id, user_id)",
+            "expertise_feedback_wrong_check: CHECK ((jsonb_typeof(wrong) = 'array'::text))"
+          ],
+          "indexes": [
+            "expertise_feedback_pkey: CREATE UNIQUE INDEX expertise_feedback_pkey ON ops.expertise_feedback USING btree (check_id, user_id)"
+          ],
+          "triggers": []
+        },
+        "expertise_source_run": {
+          "kind": "table",
+          "columns": [
+            {
+              "name": "check_id",
+              "type": "bigint",
+              "nullable": false,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "source",
+              "type": "text",
+              "nullable": false,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "asked",
+              "type": "boolean",
+              "nullable": false,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "check_ok",
+              "type": "boolean",
+              "nullable": false,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "car",
+              "type": "text",
+              "nullable": true,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "reason",
+              "type": "text",
+              "nullable": true,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "detail",
+              "type": "text",
+              "nullable": true,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "at",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "saved_at",
+              "type": "timestamp with time zone",
+              "nullable": false,
+              "default": "now()",
+              "identity": false
+            }
+          ],
+          "constraints": [
+            "expertise_source_run_car_check: CHECK ((car = ANY (ARRAY['found'::text, 'not_found'::text])))",
+            "expertise_source_run_check: CHECK (((check_ok AND (car IS NOT NULL) AND (reason IS NULL)) OR ((NOT check_ok) AND (car IS NULL) AND (reason IS NOT NULL))))",
+            "expertise_source_run_check_id_fkey: FOREIGN KEY (check_id) REFERENCES ops.expertise_check(id) ON DELETE CASCADE",
+            "expertise_source_run_pkey: PRIMARY KEY (check_id, source)",
+            "expertise_source_run_source_check: CHECK ((source = ANY (ARRAY['apiauctions'::text, 'nhtsa'::text, 'carfax'::text, 'autohelperbot'::text])))"
+          ],
+          "indexes": [
+            "expertise_source_run_pkey: CREATE UNIQUE INDEX expertise_source_run_pkey ON ops.expertise_source_run USING btree (check_id, source)"
+          ],
+          "triggers": []
+        },
+        "expertise_view": {
+          "kind": "table",
+          "columns": [
+            {
+              "name": "user_id",
+              "type": "integer",
+              "nullable": false,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "check_id",
+              "type": "bigint",
+              "nullable": false,
+              "default": null,
+              "identity": false
+            },
+            {
+              "name": "first_at",
+              "type": "timestamp with time zone",
+              "nullable": false,
+              "default": "now()",
+              "identity": false
+            },
+            {
+              "name": "last_at",
+              "type": "timestamp with time zone",
+              "nullable": false,
+              "default": "now()",
+              "identity": false
+            }
+          ],
+          "constraints": [
+            "expertise_view_check_id_fkey: FOREIGN KEY (check_id) REFERENCES ops.expertise_check(id) ON DELETE CASCADE",
+            "expertise_view_pkey: PRIMARY KEY (user_id, check_id)"
+          ],
+          "indexes": [
+            "expertise_view_pkey: CREATE UNIQUE INDEX expertise_view_pkey ON ops.expertise_view USING btree (user_id, check_id)",
+            "expertise_view_user_idx: CREATE INDEX expertise_view_user_idx ON ops.expertise_view USING btree (user_id, last_at DESC)"
+          ],
+          "triggers": []
+        },
         "job": {
           "kind": "table",
           "columns": [

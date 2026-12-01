@@ -44,3 +44,8 @@ sandbox/**/out/
 
 # per-person host settings for the laptop tools (tools/host.env.example is committed)
 tools/host.env
+
+# the company's licensed typefaces (CA Caucasus, Google Sans) stay out of the public repo;
+# copy the .woff2 files into each app's src/fonts/ before building (fonts.css lists them)
+apps/expert-web/src/fonts/*.woff2
+apps/expertise-web/src/fonts/*.woff2
